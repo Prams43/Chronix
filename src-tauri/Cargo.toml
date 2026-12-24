@@ -1,6 +1,6 @@
 [package]
 name = "chronix"
-version = "0.1.0"
+version = "0.1.1"
 description = "Ultra-lightweight 100% native Rust open-source instant replay & game clipper"
 authors = ["Chronix Contributors"]
 edition = "2021"
@@ -14,7 +14,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
-tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
@@ -36,9 +35,12 @@ windows = { version = "0.62", features = [
     "Win32_Media",
     "Win32_Media_Audio",
     "Win32_Media_MediaFoundation",
+    "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_UI_Input_KeyboardAndMouse",
 ] }
 
 [profile.release]

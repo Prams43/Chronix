@@ -133,7 +133,7 @@ export function App() {
       const c = ev.payload;
       pushToast(
         "success",
-        `Saved: ${c.filename} (${formatBytes(c.sizeBytes)} in ${c.saveMs} ms)`
+        `Saved ${c.filename} (${formatBytes(c.sizeBytes)} in ${c.saveMs} ms)`
       );
       refreshClips();
     });
@@ -149,6 +149,7 @@ export function App() {
   }, [pushToast, refreshClips]);
 
   const handleToggleRecording = async () => {
+    if (!isTauriRuntime()) return;
     try {
       if (status.isRecording) {
         const next = await invoke<RecorderStatus>("stop_buffer");
@@ -164,6 +165,7 @@ export function App() {
   };
 
   const handleSaveReplay = async (customSeconds?: number) => {
+    if (!isTauriRuntime()) return;
     setBusySave(true);
     try {
       await invoke<SavedClipResult>("save_replay_now", {
@@ -177,6 +179,7 @@ export function App() {
   };
 
   const handleFinalizeReel = async () => {
+    if (!isTauriRuntime()) return;
     setBusySave(true);
     try {
       const saved = await invoke<SavedClipResult | null>("finalize_reel_now");
@@ -207,12 +210,22 @@ export function App() {
     }
   };
 
+  const handlePauseHotkeyCapture = useCallback(async (paused: boolean) => {
+    if (!isTauriRuntime()) return;
+    try {
+      await invoke("set_hotkey_capture_paused", { paused });
+    } catch (err) {
+      console.error("set_hotkey_capture_paused failed:", err);
+    }
+  }, []);
+
   const handleQuickLookback = async (seconds: number) => {
     if (!settings) return;
     await handleSaveSettings({ ...settings, lookbackSeconds: seconds }, true);
   };
 
   const handleInstallFfmpeg = async () => {
+    if (!isTauriRuntime()) return;
     setBusyFfmpeg(true);
     try {
       const res = await invoke<EncoderProbeResult>("install_ffmpeg_auto");
@@ -233,6 +246,7 @@ export function App() {
   };
 
   const handleDeleteClip = async (path: string) => {
+    if (!isTauriRuntime()) return;
     try {
       await invoke("delete_clip", { path });
       pushToast("success", "Clip deleted.");
@@ -243,6 +257,7 @@ export function App() {
   };
 
   const handleTrimClip = async (path: string, startSec: number, endSec: number) => {
+    if (!isTauriRuntime()) return;
     try {
       const created = await invoke<ClipItem>("trim_clip", {
         path,
@@ -261,6 +276,7 @@ export function App() {
     startSec?: number,
     endSec?: number
   ) => {
+    if (!isTauriRuntime()) return;
     try {
       const created = await invoke<ClipItem>("compress_for_discord", {
         path,
@@ -282,6 +298,7 @@ export function App() {
     startSec?: number,
     endSec?: number
   ) => {
+    if (!isTauriRuntime()) return;
     try {
       const created = await invoke<ClipItem>("export_vertical_clip", {
         path,
@@ -298,15 +315,15 @@ export function App() {
   const isClipsFixedViewport = section === "clips";
 
   return (
-    <div className="deck-stage flex h-dvh w-full flex-col overflow-hidden text-ink">
-      {/* Locked Full-Bleed Top Command Bar (outside scroll container: 0px shift ever) */}
-      <header className="deck-topbar flex h-14 shrink-0 items-stretch justify-between">
-        {/* Brand Cell: Chronix Red C + Star Logo */}
-        <div className="flex items-stretch">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-paper text-ink">
+      {/* Locked Full-Bleed Top Bar (outside scroll container for 0px nav shift) */}
+      <header className="v-topbar flex h-14 shrink-0 items-stretch justify-between px-6">
+        <div className="flex items-stretch gap-4">
+          {/* Chronix Red C + Star Mark */}
           <button
             type="button"
             onClick={() => setSection("home")}
-            className="flex shrink-0 cursor-pointer items-center gap-3 border-r border-hair px-5 whitespace-nowrap transition-colors duration-100 hover:bg-surface"
+            className="flex shrink-0 cursor-pointer items-center gap-2.5 pr-4 whitespace-nowrap transition-colors duration-100 hover:text-ink"
             aria-label="Chronix home"
           >
             <svg
@@ -323,29 +340,29 @@ export function App() {
                 width="472"
                 height="472"
                 rx="116"
-                fill="var(--color-signal)"
+                fill="var(--color-brand-red)"
               />
               <path
                 d="M 332 162 A 122 122 0 1 0 332 350"
-                stroke="var(--color-signal-ink)"
+                stroke="var(--color-brand-ink)"
                 strokeWidth="62"
                 strokeLinecap="round"
               />
               <path
                 d="M 362 206 Q 362 256 412 256 Q 362 256 362 306 Q 362 256 312 256 Q 362 256 362 206 Z"
-                fill="var(--color-signal-ink)"
+                fill="var(--color-brand-ink)"
               />
             </svg>
-            <span className="deck-wordmark">Chronix</span>
+            <span className="v-wordmark">Chronix</span>
           </button>
 
-          {/* 5 Rock-Solid Section Tabs */}
+          {/* 5 Clean Navigation Tabs */}
           <nav aria-label="Main navigation" className="flex items-stretch">
             <button
               type="button"
               onClick={() => setSection("home")}
               aria-current={section === "home" ? "page" : undefined}
-              className="deck-tab"
+              className="v-tab"
             >
               <span>Home</span>
             </button>
@@ -354,11 +371,11 @@ export function App() {
               type="button"
               onClick={() => setSection("autoclip")}
               aria-current={section === "autoclip" ? "page" : undefined}
-              className="deck-tab"
+              className="v-tab"
             >
               <span>Auto-Clip</span>
               {status.reelKills > 0 && (
-                <span className="rounded-sm border border-signal-edge bg-signal-wash px-1.5 py-0.5 text-xs tabular-nums text-signal-hi">
+                <span className="v-num text-xs text-accent">
                   {status.reelKills}K
                 </span>
               )}
@@ -371,19 +388,17 @@ export function App() {
                 refreshClips();
               }}
               aria-current={section === "clips" ? "page" : undefined}
-              className="deck-tab"
+              className="v-tab"
             >
               <span>Clips</span>
-              <span className="rounded-sm bg-surface px-1.5 py-0.5 text-xs tabular-nums text-slate">
-                {clips.length}
-              </span>
+              <span className="v-num text-xs text-muted">{clips.length}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSection("media")}
               aria-current={section === "media" ? "page" : undefined}
-              className="deck-tab"
+              className="v-tab"
             >
               <span>Video &amp; Audio</span>
             </button>
@@ -392,24 +407,24 @@ export function App() {
               type="button"
               onClick={() => setSection("games")}
               aria-current={section === "games" ? "page" : undefined}
-              className="deck-tab"
+              className="v-tab"
             >
               <span>Games &amp; Hotkeys</span>
             </button>
           </nav>
         </div>
 
-        {/* Right Telemetry + Gaming Mode */}
-        <div className="flex shrink-0 items-center gap-4 border-l border-hair px-5">
+        {/* Right Telemetry + Gaming Mode Pill */}
+        <div className="flex shrink-0 items-center gap-5">
           <div
             role="status"
             aria-live="polite"
-            className="hidden items-baseline gap-2.5 text-xs lg:flex"
+            className="hidden items-baseline gap-3 text-xs lg:flex"
           >
-            <span className={status.isRecording ? "font-medium text-live" : "text-slate"}>
-              {status.isRecording ? "Recording" : "Standby"}
+            <span className={status.isRecording ? "text-accent" : "text-muted"}>
+              {status.isRecording ? "Live" : "Standby"}
             </span>
-            <span className="tabular-nums text-muted">
+            <span className="v-num text-ink-2">
               {formatBytes(status.buffer.ramBytes)}
             </span>
           </div>
@@ -417,25 +432,21 @@ export function App() {
           <button
             type="button"
             onClick={handleHideToTray}
-            className="deck-action deck-action-sm"
-            title="Minimize window to System Tray (0 MB UI RAM) while the native Rust recorder stays active"
+            className="v-btn-line v-btn-sm"
+            title="Close window to System Tray (0 MB UI RAM) while the native Rust recorder runs"
           >
-            <Minimize2
-              className="h-3.5 w-3.5 shrink-0 text-signal-hi"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
+            <Minimize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Gaming Mode</span>
           </button>
         </div>
       </header>
 
-      {/* Main Workspace Area */}
+      {/* Main Workspace */}
       <main
         className={
           isClipsFixedViewport
             ? "flex min-h-0 flex-1 flex-col overflow-hidden"
-            : "deck-scroll flex min-h-0 flex-1 flex-col overflow-y-auto"
+            : "v-scroll flex min-h-0 flex-1 flex-col overflow-y-auto"
         }
       >
         {settings && section === "home" && (
@@ -466,7 +477,7 @@ export function App() {
           <ClipsView
             clips={clips}
             onRefresh={refreshClips}
-            onOpenFolder={() => invoke("open_clips_folder")}
+            onOpenFolder={() => isTauriRuntime() && invoke("open_clips_folder")}
             onDelete={handleDeleteClip}
             onTrim={handleTrimClip}
             onCompressDiscord={handleCompressDiscord}
@@ -487,6 +498,7 @@ export function App() {
           <GameShortcutView
             settings={settings}
             onSave={(updated) => handleSaveSettings(updated, false)}
+            onPauseHotkeyCapture={handlePauseHotkeyCapture}
             onHideToTray={handleHideToTray}
           />
         )}
@@ -495,16 +507,16 @@ export function App() {
       {/* Toast Stack */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2"
+        className="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto rounded-sm border px-4 py-2.5 text-xs font-medium ${
+            className={`pointer-events-auto rounded-sm border px-4 py-2.5 text-sm ${
               t.kind === "success"
-                ? "border-signal-edge bg-well text-ink"
-                : "border-danger-edge bg-well text-danger"
+                ? "border-accent-edge bg-paper-2 text-ink"
+                : "border-danger-edge bg-paper-2 text-danger"
             }`}
           >
             {t.message}

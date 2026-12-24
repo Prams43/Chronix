@@ -25,7 +25,7 @@ interface Props {
 }
 
 const VIDEO_POSTER =
-  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='100%25' height='100%25' fill='%230c0b0a'/></svg>";
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='100%25' height='100%25' fill='%23070b0e'/></svg>";
 
 export const ClipsView: React.FC<Props> = ({
   clips,
@@ -80,16 +80,16 @@ export const ClipsView: React.FC<Props> = ({
     videoDuration > 0 && (trimStart > 0.2 || trimEnd < videoDuration - 0.2);
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1280px] flex-col overflow-hidden">
-      {/* Compact Header Strip */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-hair-strong px-7 py-4">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1200px] flex-col overflow-hidden px-8 py-6">
+      {/* Header Row */}
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-rule pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
-            <span>Clips Library </span>
-            <span className="font-normal tabular-nums text-slate">({clips.length})</span>
+          <h1 className="text-3xl text-ink">
+            <span>Clips </span>
+            <span className="v-num text-xl text-muted">({clips.length})</span>
           </h1>
-          <p className="mt-0.5 text-sm text-slate">
-            Review clips, trim losslessly without re-encoding, compress under 10 MB for Discord, or export 9:16 vertical.
+          <p className="mt-1 text-sm text-ink-2">
+            Trim losslessly, compress under 10 MB for Discord, or export 9:16 vertical.
           </p>
         </div>
 
@@ -97,51 +97,47 @@ export const ClipsView: React.FC<Props> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="deck-action deck-action-sm"
+            className="v-btn-line v-btn-sm"
           >
-            <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Refresh</span>
           </button>
           <button
             type="button"
             onClick={onOpenFolder}
-            className="deck-action deck-action-sm"
+            className="v-btn-line v-btn-sm"
           >
-            <FolderOpen
-              className="h-3.5 w-3.5 shrink-0 text-signal-hi"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>Open Folder</span>
+            <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Open folder</span>
           </button>
         </div>
       </div>
 
       {clips.length === 0 ? (
-        <div className="deck-well flex flex-1 flex-col items-center justify-center p-12 text-center">
-          <Film className="h-10 w-10 text-muted" strokeWidth={1.5} aria-hidden="true" />
-          <h2 className="mt-4 text-lg font-semibold text-ink">No clips saved yet</h2>
-          <p className="mt-1.5 max-w-[44ch] text-sm text-slate">
-            Instant replays saved via hotkey and automatic VALORANT highlight reels will appear here immediately.
+        <div className="v-ticks mt-6 flex flex-1 flex-col items-center justify-center p-12 text-center">
+          <Film className="h-9 w-9 text-muted" strokeWidth={1.4} aria-hidden="true" />
+          <h2 className="mt-4 text-xl text-ink">No clips saved yet</h2>
+          <p className="mt-2 max-w-[42ch] text-sm text-muted">
+            Instant replays saved via hotkey and automatic VALORANT highlight reels appear here as soon as they finish writing.
           </p>
           <button
             type="button"
             onClick={onGoHome}
-            className="deck-btn-primary mt-6 whitespace-nowrap"
+            className="v-btn mt-6"
           >
             <span>Go to Home</span>
           </button>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-12 overflow-hidden">
-          {/* Left 4 cols: Self-scrolling Clip Index Rail */}
-          <div className="deck-well col-span-4 flex min-h-0 flex-col overflow-hidden border-r border-hair">
-            <div className="flex shrink-0 items-center justify-between border-b border-hair px-5 py-3 text-xs text-slate">
-              <span className="font-medium text-ink">Saved Videos</span>
-              <span className="tabular-nums">{clips.length} files</span>
+        <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden">
+          {/* Left 4 cols: Ruled Clip Index */}
+          <div className="col-span-4 flex min-h-0 flex-col overflow-hidden border-r border-rule pr-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-rule pb-2.5 text-xs text-muted">
+              <span>Saved videos</span>
+              <span className="v-num">{clips.length}</span>
             </div>
 
-            <div className="min-h-0 flex-1 divide-y divide-hair overflow-y-auto">
+            <div className="v-thin-scroll min-h-0 flex-1 divide-y divide-rule overflow-y-auto">
               {clips.map((clip) => {
                 const isSelected = selected?.path === clip.path;
                 const dateStr = new Date(clip.modifiedEpochMs).toLocaleString("en-US", {
@@ -156,25 +152,23 @@ export const ClipsView: React.FC<Props> = ({
                     type="button"
                     onClick={() => setSelected(clip)}
                     aria-current={isSelected ? "true" : undefined}
-                    className={`flex w-full cursor-pointer flex-col gap-1.5 border-l-2 px-5 py-3.5 text-left transition-colors duration-100 ${
+                    className={`flex w-full cursor-pointer flex-col gap-1 border-l-2 py-3 pl-3 pr-2 text-left transition-colors duration-100 ${
                       isSelected
-                        ? "border-l-signal bg-surface"
-                        : "border-l-transparent hover:bg-surface/60"
+                        ? "border-l-accent bg-paper-2"
+                        : "border-l-transparent hover:bg-paper-2/60"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-sm bg-paper px-1.5 py-0.5 text-xs font-medium text-signal-hi">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className={isSelected ? "text-accent" : "text-ink-2"}>
                         {clip.gameTag}
                       </span>
-                      <span className="text-xs tabular-nums text-slate">
-                        {formatBytes(clip.sizeBytes)}
-                      </span>
+                      <span className="v-num text-muted">{formatBytes(clip.sizeBytes)}</span>
                     </div>
-                    <p className="truncate text-xs font-medium text-ink">{clip.filename}</p>
-                    <div className="flex items-center justify-between text-xs text-slate">
+                    <p className="truncate text-xs font-normal text-ink">{clip.filename}</p>
+                    <div className="flex items-center justify-between text-xs text-muted">
                       <span>{dateStr}</span>
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="v-num inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                         {formatDuration(clip.durationSeconds)}
                       </span>
                     </div>
@@ -184,20 +178,19 @@ export const ClipsView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Right 8 cols: Strictly Bounded Video Monitor + Pinned Trim & Export Dock */}
-          <div className="col-span-8 flex min-h-0 flex-col overflow-hidden">
+          {/* Right 8 cols: Strictly Bounded Video Monitor + Pinned Trim & Export Bar */}
+          <div className="col-span-8 flex min-h-0 flex-col gap-4 overflow-hidden">
             {selected && (
               <>
-                {/* Top Clip Title Bar */}
-                <div className="flex shrink-0 items-center justify-between gap-4 border-b border-hair px-6 py-2.5 text-xs">
-                  <span className="truncate font-medium text-ink">{selected.filename}</span>
-                  <span className="shrink-0 tabular-nums text-slate">
+                <div className="flex shrink-0 items-baseline justify-between gap-4 text-xs">
+                  <span className="truncate font-normal text-ink">{selected.filename}</span>
+                  <span className="v-num shrink-0 text-muted">
                     {formatBytes(selected.sizeBytes)}
                   </span>
                 </div>
 
-                {/* Bounded Video Stage (never overflows or pushes trim below viewport!) */}
-                <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-well p-3">
+                {/* Bounded Corner-Tick Video Stage */}
+                <div className="v-ticks-quiet relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
                   <video
                     ref={videoRef}
                     key={selected.path}
@@ -209,31 +202,27 @@ export const ClipsView: React.FC<Props> = ({
                   />
                 </div>
 
-                {/* Pinned Trim Fader Dock */}
-                <div className="shrink-0 border-t border-hair bg-paper px-6 py-3.5">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-ink">Trim range</span>
-                    <div className="flex items-baseline gap-2 font-mono tabular-nums text-signal-hi">
-                      <span>{formatDuration(trimStart)}</span>
-                      <span className="font-sans text-slate">to</span>
-                      <span>{formatDuration(trimEnd)}</span>
-                      <span className="font-sans text-slate">
-                        ({formatDuration(Math.max(0, trimEnd - trimStart))})
-                      </span>
-                    </div>
+                {/* Pinned Trim Range */}
+                <div className="shrink-0 border-t border-rule pt-3">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                    <span className="text-ink">Trim range</span>
+                    <span className="v-num text-accent">
+                      {formatDuration(trimStart)} to {formatDuration(trimEnd)} (
+                      {formatDuration(Math.max(0, trimEnd - trimStart))})
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-6">
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs text-slate">
-                        <label htmlFor="trim-in">Start (In)</label>
+                      <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
+                        <label htmlFor="trim-in">Start</label>
                         <button
                           type="button"
                           onClick={() => {
                             const t = videoRef.current?.currentTime ?? 0;
                             setTrimStart(Math.min(t, Math.max(0, trimEnd - 0.5)));
                           }}
-                          className="cursor-pointer whitespace-nowrap text-signal-hi transition-colors duration-100 hover:text-ink"
+                          className="cursor-pointer text-accent transition-colors duration-100 hover:text-accent-hi"
                         >
                           Use playhead
                         </button>
@@ -250,20 +239,20 @@ export const ClipsView: React.FC<Props> = ({
                           setTrimStart(Math.min(v, Math.max(0, trimEnd - 0.5)));
                           if (videoRef.current) videoRef.current.currentTime = v;
                         }}
-                        className="deck-fader"
+                        className="v-slider"
                       />
                     </div>
 
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs text-slate">
-                        <label htmlFor="trim-out">End (Out)</label>
+                      <div className="mb-1.5 flex items-center justify-between text-xs text-muted">
+                        <label htmlFor="trim-out">End</label>
                         <button
                           type="button"
                           onClick={() => {
                             const t = videoRef.current?.currentTime ?? videoDuration;
                             setTrimEnd(Math.max(t, trimStart + 0.5));
                           }}
-                          className="cursor-pointer whitespace-nowrap text-signal-hi transition-colors duration-100 hover:text-ink"
+                          className="cursor-pointer text-accent transition-colors duration-100 hover:text-accent-hi"
                         >
                           Use playhead
                         </button>
@@ -280,14 +269,14 @@ export const ClipsView: React.FC<Props> = ({
                           setTrimEnd(Math.max(v, trimStart + 0.5));
                           if (videoRef.current) videoRef.current.currentTime = v;
                         }}
-                        className="deck-fader"
+                        className="v-slider"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Pinned Export Transport Bar */}
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-hair bg-well px-6 py-3">
+                {/* Pinned Export Actions */}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -295,18 +284,18 @@ export const ClipsView: React.FC<Props> = ({
                       onClick={() =>
                         runAction("trim", () => onTrim(selected.path, trimStart, trimEnd))
                       }
-                      className="deck-btn-primary deck-action-sm"
+                      className="v-btn v-btn-sm"
                     >
                       {busyAction === "trim" ? (
                         <Loader2
                           className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
-                          strokeWidth={1.75}
+                          strokeWidth={1.6}
                           aria-hidden="true"
                         />
                       ) : (
-                        <Scissors className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <Scissors className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                       )}
-                      <span>Lossless Trim</span>
+                      <span>Lossless trim</span>
                     </button>
 
                     <button
@@ -321,16 +310,16 @@ export const ClipsView: React.FC<Props> = ({
                           )
                         )
                       }
-                      className="deck-action deck-action-sm"
+                      className="v-btn-line v-btn-sm"
                     >
                       {busyAction === "discord" ? (
                         <Loader2
                           className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
-                          strokeWidth={1.75}
+                          strokeWidth={1.6}
                           aria-hidden="true"
                         />
                       ) : (
-                        <Send className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <Send className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                       )}
                       <span>Discord (&lt;10 MB)</span>
                     </button>
@@ -347,18 +336,18 @@ export const ClipsView: React.FC<Props> = ({
                           )
                         )
                       }
-                      className="deck-action deck-action-sm"
+                      className="v-btn-line v-btn-sm"
                     >
                       {busyAction === "vertical" ? (
                         <Loader2
                           className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
-                          strokeWidth={1.75}
+                          strokeWidth={1.6}
                           aria-hidden="true"
                         />
                       ) : (
                         <Smartphone
                           className="h-3.5 w-3.5 shrink-0"
-                          strokeWidth={1.75}
+                          strokeWidth={1.6}
                           aria-hidden="true"
                         />
                       )}
@@ -370,9 +359,9 @@ export const ClipsView: React.FC<Props> = ({
                     type="button"
                     disabled={!!busyAction}
                     onClick={() => runAction("delete", () => onDelete(selected.path))}
-                    className="deck-action deck-action-danger deck-action-sm"
+                    className="v-btn-danger v-btn-sm"
                   >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                     <span>Delete</span>
                   </button>
                 </div>

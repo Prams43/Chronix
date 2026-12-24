@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Save, ChevronDown, Check } from "lucide-react";
+import { Save, ChevronDown } from "lucide-react";
 import {
   AppSettings,
   EncoderProbeResult,
@@ -19,8 +19,7 @@ const QUALITY_PRESETS = [
   {
     id: "light",
     label: "Light",
-    spec: "720p / 60 FPS / 6 Mbps",
-    desc: "Lowest RAM footprint for mid-range laptops.",
+    spec: "720p, 6 Mbps",
     scaleHeight: 720,
     fps: 60,
     bitrateMbps: 6,
@@ -28,8 +27,7 @@ const QUALITY_PRESETS = [
   {
     id: "standard",
     label: "Standard",
-    spec: "1080p / 60 FPS / 12 Mbps",
-    desc: "Crisp, smooth, and recommended for most PCs.",
+    spec: "1080p, 12 Mbps",
     scaleHeight: 1080,
     fps: 60,
     bitrateMbps: 12,
@@ -37,8 +35,7 @@ const QUALITY_PRESETS = [
   {
     id: "sharp",
     label: "Sharp",
-    spec: "1080p / 60 FPS / 18 Mbps",
-    desc: "Higher detail for video editing or YouTube.",
+    spec: "1080p, 18 Mbps",
     scaleHeight: 1080,
     fps: 60,
     bitrateMbps: 18,
@@ -79,64 +76,58 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
   const estRam = estimateRamMb(draft.bitrateMbps, draft.lookbackSeconds);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col">
-      {/* Flush Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hair-strong px-7 py-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-10 px-8 py-8">
+      {/* Header Band */}
+      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-rule pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Video &amp; Audio</h1>
-          <p className="mt-1 text-sm text-slate">
-            Pick a 1-click quality preset or customize resolution, stretched screen handling, and audio levels.
+          <h1 className="text-3xl text-ink">Video &amp; Audio</h1>
+          <p className="mt-2 max-w-[54ch] text-sm text-ink-2">
+            Choose a quality profile, configure stretched-resolution handling, and balance native WASAPI audio levels.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span
-            className={`text-xs font-medium ${
-              isDirty ? "text-signal-hi" : "text-slate"
-            }`}
-          >
-            {isDirty ? "Unsaved changes" : "All changes saved"}
+        <div className="flex items-center gap-4">
+          <span className={`text-xs ${isDirty ? "text-accent" : "text-muted"}`}>
+            {isDirty ? "Unsaved changes" : "Saved"}
           </span>
           <button
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="deck-btn-primary"
+            className="v-btn"
           >
-            <Save className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{saving ? "Saving…" : "Save Changes"}</span>
+            <Save className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>{saving ? "Saving..." : "Save changes"}</span>
           </button>
         </div>
       </div>
 
-      {/* Main 12-Col Architectural Split */}
-      <div className="grid flex-1 grid-cols-12">
-        {/* Left 7 cols: Video Quality */}
-        <div className="col-span-12 flex flex-col border-b border-hair-strong lg:col-span-7 lg:border-b-0 lg:border-r lg:border-hair">
-          <div className="border-b border-hair px-7 py-4">
-            <h2 className="text-sm font-semibold text-ink">Video Quality Presets</h2>
-            <p className="mt-0.5 text-xs text-slate">
-              Not sure what bitrate to choose? Click one of the presets below.
+      {/* Main 2-Column Ruled Layout */}
+      <div className="grid grid-cols-12 gap-10">
+        {/* Left 7 cols: Video Profile & Capture Parameters */}
+        <section
+          aria-label="Video capture settings"
+          className="col-span-12 flex flex-col divide-y divide-rule border-t border-rule lg:col-span-7"
+        >
+          {/* Quality Preset Pills */}
+          <div className="py-5">
+            <h2 className="text-base text-ink">Quality profile</h2>
+            <p className="mt-1 text-xs text-muted">
+              One-click presets for resolution, frame rate, and bitrate.
             </p>
-          </div>
 
-          <div
-            role="radiogroup"
-            aria-label="Video quality presets"
-            className="grid grid-cols-1 gap-3 border-b border-hair p-6 sm:grid-cols-3"
-          >
-            {QUALITY_PRESETS.map((preset) => {
-              const active =
-                draft.scaleHeight === preset.scaleHeight &&
-                draft.fps === preset.fps &&
-                draft.bitrateMbps === preset.bitrateMbps;
-              return (
-                <label key={preset.id} className="deck-radio-cell px-4 py-3.5">
-                  <input
-                    type="radio"
-                    name="quality-preset"
-                    checked={active}
-                    onChange={() =>
+            <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Quality presets">
+              {QUALITY_PRESETS.map((preset) => {
+                const active =
+                  draft.scaleHeight === preset.scaleHeight &&
+                  draft.fps === preset.fps &&
+                  draft.bitrateMbps === preset.bitrateMbps;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
                       setDraft({
                         ...draft,
                         scaleHeight: preset.scaleHeight,
@@ -144,33 +135,20 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                         bitrateMbps: preset.bitrateMbps,
                       })
                     }
-                    className="sr-only"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-semibold text-ink">
-                      {preset.label}
-                    </span>
-                    {active && (
-                      <Check
-                        className="h-4 w-4 shrink-0 text-signal-hi"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-                  <span className="text-xs font-medium tabular-nums text-signal-hi">
-                    {preset.spec}
-                  </span>
-                  <span className="text-xs text-slate">{preset.desc}</span>
-                </label>
-              );
-            })}
+                    className="v-pill"
+                  >
+                    <span>{preset.label}</span>
+                    <span className="v-num text-xs text-muted">{preset.spec}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Fine-Tune Controls */}
-          <div className="grid grid-cols-1 gap-4 border-b border-hair p-7 sm:grid-cols-3">
+          {/* Fine-Tune Selects */}
+          <div className="grid grid-cols-1 gap-4 py-5 sm:grid-cols-3">
             <div>
-              <label htmlFor="va-res" className="mb-1.5 block text-xs font-medium text-slate">
+              <label htmlFor="va-res" className="mb-1.5 block text-xs text-muted">
                 Resolution
               </label>
               <select
@@ -179,32 +157,32 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                 onChange={(e) =>
                   setDraft({ ...draft, scaleHeight: Number(e.target.value) })
                 }
-                className="deck-field"
+                className="v-field"
               >
                 <option value={0}>Native monitor</option>
                 <option value={1080}>1080p (Default)</option>
-                <option value={720}>720p (Ultra Light)</option>
+                <option value={720}>720p (Light)</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="va-fps" className="mb-1.5 block text-xs font-medium text-slate">
-                Frame Rate
+              <label htmlFor="va-fps" className="mb-1.5 block text-xs text-muted">
+                Frame rate
               </label>
               <select
                 id="va-fps"
                 value={draft.fps}
                 onChange={(e) => setDraft({ ...draft, fps: Number(e.target.value) })}
-                className="deck-field"
+                className="v-field"
               >
-                <option value={60}>60 FPS (Smooth)</option>
-                <option value={30}>30 FPS (Lower RAM)</option>
+                <option value={60}>60 fps (Smooth)</option>
+                <option value={30}>30 fps (Lower RAM)</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="va-bitrate" className="mb-1.5 block text-xs font-medium text-slate">
-                Bitrate ({draft.bitrateMbps} Mbps)
+              <label htmlFor="va-bitrate" className="mb-1.5 block text-xs text-muted">
+                Bitrate
               </label>
               <select
                 id="va-bitrate"
@@ -212,29 +190,29 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                 onChange={(e) =>
                   setDraft({ ...draft, bitrateMbps: Number(e.target.value) })
                 }
-                className="deck-field"
+                className="v-field"
               >
                 <option value={6}>6 Mbps (Light)</option>
                 <option value={10}>10 Mbps (Balanced)</option>
                 <option value={12}>12 Mbps (Default)</option>
-                <option value={18}>18 Mbps (High)</option>
+                <option value={18}>18 Mbps (Sharp)</option>
                 <option value={25}>25 Mbps (Ultra)</option>
               </select>
             </div>
           </div>
 
-          {/* Custom Lookback Range */}
-          <div className="border-b border-hair p-7">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
-              <label htmlFor="va-lookback" className="font-medium text-ink">
-                Replay lookback duration:{" "}
-                <span className="font-mono tabular-nums text-signal-hi">
+          {/* Lookback Duration Slider */}
+          <div className="py-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <label htmlFor="va-lookback" className="text-sm font-normal text-ink">
+                Replay lookback duration
+              </label>
+              <div className="flex items-baseline gap-4 text-xs">
+                <span className="v-num text-base text-accent">
                   {formatDuration(draft.lookbackSeconds)}
                 </span>
-              </label>
-              <span className="tabular-nums text-slate">
-                Estimated RAM: <strong className="font-medium text-ink">~{estRam} MB</strong>
-              </span>
+                <span className="v-num text-muted">~{estRam} MB RAM</span>
+              </div>
             </div>
             <input
               id="va-lookback"
@@ -246,10 +224,10 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
               onChange={(e) =>
                 setDraft({ ...draft, lookbackSeconds: Number(e.target.value) })
               }
-              className="deck-fader"
+              className="v-slider"
             />
-            <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted">
-              <span>15 sec</span>
+            <div className="v-num mt-2 flex justify-between text-xs text-muted">
+              <span>15 s</span>
               <span>2.5 min</span>
               <span>5 min</span>
               <span>7.5 min</span>
@@ -257,121 +235,126 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
             </div>
           </div>
 
-          {/* Stretch 16:9 Toggle */}
-          <label className="flex cursor-pointer items-center justify-between gap-4 border-b border-hair px-7 py-5">
+          {/* Stretch 16:9 Switch */}
+          <label className="flex cursor-pointer items-center justify-between gap-6 py-5">
             <div>
-              <p className="text-sm font-medium text-ink">
-                Force 16:9 fullscreen (remove black bars)
-              </p>
-              <p className="mt-0.5 text-xs text-slate">
-                Automatically stretches 4:3 or 5:4 stretched resolutions (such as 1440×1080) to full 16:9.
-              </p>
+              <span className="block text-sm font-normal text-ink">
+                Stretch 4:3 or 5:4 to 16:9 fullscreen
+              </span>
+              <span className="mt-0.5 block text-xs text-muted">
+                Eliminates side black bars when playing stretched resolutions such as 1440x1080.
+              </span>
             </div>
             <input
               type="checkbox"
               checked={draft.stretchTo169}
               onChange={(e) => setDraft({ ...draft, stretchTo169: e.target.checked })}
-              className="deck-switch"
+              className="v-switch"
             />
           </label>
-        </div>
+        </section>
 
-        {/* Right 5 cols: Recessed Audio Mixer + Progressive Advanced Drawer */}
-        <div className="deck-well col-span-12 flex flex-col lg:col-span-5">
-          <div className="border-b border-hair px-7 py-4">
-            <h2 className="text-sm font-semibold text-ink">Audio Mixer (Windows WASAPI)</h2>
-            <p className="mt-0.5 text-xs text-slate">
-              Captures game audio and microphone natively with zero virtual cables.
+        {/* Right 5 cols: WASAPI Audio Mixer & Advanced Drawer */}
+        <section
+          aria-label="Audio mixer and advanced encoder settings"
+          className="col-span-12 flex flex-col divide-y divide-rule border-t border-rule lg:col-span-5"
+        >
+          <div className="py-5">
+            <h2 className="text-base text-ink">Audio mixer (WASAPI)</h2>
+            <p className="mt-1 text-xs text-muted">
+              Direct Windows loopback audio with zero virtual cables.
             </p>
           </div>
 
-          <div className="divide-y divide-hair border-b border-hair">
-            <div className="flex flex-col gap-3 p-7">
-              <label className="flex cursor-pointer items-center justify-between text-sm font-medium text-ink">
-                <span>Game &amp; desktop audio</span>
-                <input
-                  type="checkbox"
-                  checked={draft.captureSystemAudio}
-                  onChange={(e) =>
-                    setDraft({ ...draft, captureSystemAudio: e.target.checked })
-                  }
-                  className="deck-switch"
-                />
-              </label>
-              {draft.captureSystemAudio && (
-                <div className="flex items-center gap-3 text-xs text-slate">
-                  <label htmlFor="va-sysvol" className="w-14 shrink-0">
-                    Volume
-                  </label>
-                  <input
-                    id="va-sysvol"
-                    type="range"
-                    min={0}
-                    max={1.5}
-                    step={0.05}
-                    value={draft.systemVolume}
-                    onChange={(e) =>
-                      setDraft({ ...draft, systemVolume: parseFloat(e.target.value) })
-                    }
-                    className="deck-fader"
-                  />
-                  <span className="w-11 shrink-0 text-right font-mono tabular-nums text-ink">
-                    {Math.round(draft.systemVolume * 100)}%
-                  </span>
-                </div>
-              )}
-            </div>
+          {/* Game Audio Channel */}
+          <div className="flex flex-col gap-3.5 py-5">
+            <label className="flex cursor-pointer items-center justify-between text-sm font-normal text-ink">
+              <span>Game &amp; desktop audio</span>
+              <input
+                type="checkbox"
+                checked={draft.captureSystemAudio}
+                onChange={(e) =>
+                  setDraft({ ...draft, captureSystemAudio: e.target.checked })
+                }
+                className="v-switch"
+              />
+            </label>
 
-            <div className="flex flex-col gap-3 p-7">
-              <label className="flex cursor-pointer items-center justify-between text-sm font-medium text-ink">
-                <span>Microphone audio</span>
+            {draft.captureSystemAudio && (
+              <div className="flex items-center gap-3 text-xs text-muted">
+                <label htmlFor="va-sysvol" className="w-12 shrink-0">
+                  Level
+                </label>
                 <input
-                  type="checkbox"
-                  checked={draft.captureMic}
-                  onChange={(e) => setDraft({ ...draft, captureMic: e.target.checked })}
-                  className="deck-switch"
+                  id="va-sysvol"
+                  type="range"
+                  min={0}
+                  max={1.5}
+                  step={0.05}
+                  value={draft.systemVolume}
+                  onChange={(e) =>
+                    setDraft({ ...draft, systemVolume: parseFloat(e.target.value) })
+                  }
+                  className="v-slider"
                 />
-              </label>
-              {draft.captureMic && (
-                <div className="flex items-center gap-3 text-xs text-slate">
-                  <label htmlFor="va-micvol" className="w-14 shrink-0">
-                    Gain
-                  </label>
-                  <input
-                    id="va-micvol"
-                    type="range"
-                    min={0}
-                    max={1.5}
-                    step={0.05}
-                    value={draft.micVolume}
-                    onChange={(e) =>
-                      setDraft({ ...draft, micVolume: parseFloat(e.target.value) })
-                    }
-                    className="deck-fader"
-                  />
-                  <span className="w-11 shrink-0 text-right font-mono tabular-nums text-ink">
-                    {Math.round(draft.micVolume * 100)}%
-                  </span>
-                </div>
-              )}
-            </div>
+                <span className="v-num w-11 shrink-0 text-right text-ink">
+                  {Math.round(draft.systemVolume * 100)}%
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Collapsible Advanced Technical Drawer */}
-          <details className="group border-b border-hair">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-7 py-4 text-sm font-medium text-ink transition-colors duration-100 hover:bg-surface">
-              <span>Advanced settings (optional)</span>
+          {/* Microphone Channel */}
+          <div className="flex flex-col gap-3.5 py-5">
+            <label className="flex cursor-pointer items-center justify-between text-sm font-normal text-ink">
+              <span>Microphone audio</span>
+              <input
+                type="checkbox"
+                checked={draft.captureMic}
+                onChange={(e) => setDraft({ ...draft, captureMic: e.target.checked })}
+                className="v-switch"
+              />
+            </label>
+
+            {draft.captureMic && (
+              <div className="flex items-center gap-3 text-xs text-muted">
+                <label htmlFor="va-micvol" className="w-12 shrink-0">
+                  Gain
+                </label>
+                <input
+                  id="va-micvol"
+                  type="range"
+                  min={0}
+                  max={1.5}
+                  step={0.05}
+                  value={draft.micVolume}
+                  onChange={(e) =>
+                    setDraft({ ...draft, micVolume: parseFloat(e.target.value) })
+                  }
+                  className="v-slider"
+                />
+                <span className="v-num w-11 shrink-0 text-right text-ink">
+                  {Math.round(draft.micVolume * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Advanced Settings */}
+          <details className="group py-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-normal text-ink">
+              <span>Advanced encoder &amp; folder</span>
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-slate transition-transform duration-150 group-open:rotate-180"
-                strokeWidth={1.75}
+                className="h-4 w-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+                strokeWidth={1.6}
                 aria-hidden="true"
               />
             </summary>
 
-            <div className="flex flex-col gap-4 border-t border-hair px-7 py-5">
+            <div className="mt-4 flex flex-col gap-4 pt-2">
               <div>
-                <label htmlFor="va-encoder" className="mb-1.5 block text-xs font-medium text-slate">
-                  Hardware Encoder
+                <label htmlFor="va-encoder" className="mb-1.5 block text-xs text-muted">
+                  Hardware encoder
                 </label>
                 <select
                   id="va-encoder"
@@ -379,7 +362,7 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                   onChange={(e) =>
                     setDraft({ ...draft, encoder: e.target.value as EncoderPreference })
                   }
-                  className="deck-field"
+                  className="v-field"
                 >
                   <option value="auto">Auto (Recommended)</option>
                   <option value="nvenc">NVIDIA NVENC</option>
@@ -388,16 +371,15 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                   <option value="cpu">CPU (libx264)</option>
                 </select>
                 {probe?.recommendedEncoder && (
-                  <p className="mt-1 text-xs text-slate">
-                    Detected:{" "}
-                    <span className="font-mono text-ink">{probe.recommendedEncoder}</span>
+                  <p className="mt-1.5 text-xs text-muted">
+                    Detected: <span className="text-ink-2">{probe.recommendedEncoder}</span>
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="va-codec" className="mb-1.5 block text-xs font-medium text-slate">
-                  Video Codec
+                <label htmlFor="va-codec" className="mb-1.5 block text-xs text-muted">
+                  Video codec
                 </label>
                 <select
                   id="va-codec"
@@ -405,28 +387,28 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
                   onChange={(e) =>
                     setDraft({ ...draft, codec: e.target.value as VideoCodec })
                   }
-                  className="deck-field"
+                  className="v-field"
                 >
-                  <option value="h264">H.264 (Best compatibility)</option>
-                  <option value="hevc">HEVC / H.265 (Smaller file sizes)</option>
+                  <option value="h264">H.264 (Widest compatibility)</option>
+                  <option value="hevc">HEVC / H.265 (Smaller files)</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="va-dir" className="mb-1.5 block text-xs font-medium text-slate">
-                  Clips Output Folder
+                <label htmlFor="va-dir" className="mb-1.5 block text-xs text-muted">
+                  Clips output folder
                 </label>
                 <input
                   id="va-dir"
                   type="text"
                   value={draft.outputDir}
                   onChange={(e) => setDraft({ ...draft, outputDir: e.target.value })}
-                  className="deck-field font-mono text-xs"
+                  className="v-field text-xs"
                 />
               </div>
             </div>
           </details>
-        </div>
+        </section>
       </div>
     </div>
   );

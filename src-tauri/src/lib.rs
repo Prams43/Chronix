@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod clips;
 pub mod game_detector;
+pub mod hotkey;
 pub mod mp4_writer;
 pub mod native_capture;
 pub mod native_encoder;
@@ -8,23 +9,26 @@ pub mod recorder;
 pub mod ring_buffer;
 pub mod session_reel;
 pub mod settings;
+pub mod single_instance;
 pub mod tray;
 pub mod valorant_kill;
 
 use clips::ClipItem;
+use hotkey::HotkeyManager;
 use parking_lot::Mutex;
 use recorder::{EncoderProbeResult, RecorderStatus, ReplayRecorder, SavedClipResult};
 use settings::AppSettings;
+use single_instance::InstanceGuard;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 pub struct AppState {
     pub settings: Arc<Mutex<AppSettings>>,
     pub recorder: Arc<Mutex<ReplayRecorder>>,
+    pub hotkeys: Arc<HotkeyManager>,
     pub should_exit: Arc<AtomicBool>,
 }
 
@@ -72,29 +76,6 @@ pub fn save_replay_internal(
     result
 }
 
-fn register_save_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
-    let gs = app.global_shortcut();
-    let _ = gs.unregister_all();
-
-    let hotkey_str = hotkey.trim().to_string();
-    if hotkey_str.is_empty() {
-        return Ok(());
-    }
-
-    let app_clone = app.clone();
-    gs.on_shortcut(hotkey_str.as_str(), move |_app, _shortcut, event| {
-        if event.state() == ShortcutState::Pressed {
-            let handle = app_clone.clone();
-            thread::spawn(move || {
-                let _ = save_replay_internal(&handle, None);
-            });
-        }
-    })
-    .map_err(|e| format!("Failed to register hotkey '{hotkey_str}': {e}"))?;
-
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // Tauri Commands
 // ---------------------------------------------------------------------------
@@ -102,6 +83,11 @@ fn register_save_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> AppSettings {
     state.settings.lock().clone()
+}
+
+#[tauri::command]
+fn set_hotkey_capture_paused(state: State<'_, AppState>, paused: bool) {
+    state.hotkeys.set_paused(paused);
 }
 
 #[tauri::command]
@@ -126,7 +112,8 @@ async fn save_settings(
         || (prev.mic_volume - new_settings.mic_volume).abs() > 0.01;
 
     if hotkey_changed {
-        register_save_hotkey(&app, &new_settings.save_hotkey)?;
+        let canonical = state.hotkeys.set_hotkey(&new_settings.save_hotkey)?;
+        new_settings.save_hotkey = canonical;
     }
 
     new_settings.save()?;
@@ -293,12 +280,18 @@ fn hide_to_tray_zero_ram(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 0. Single-instance guard: if Chronix is already running (even in tray), wake it & exit!
+    let Some(instance_guard) = InstanceGuard::acquire_or_wake_existing() else {
+        return;
+    };
+
     let initial_settings = AppSettings::load();
-    let initial_hotkey = initial_settings.save_hotkey.clone();
+    let hotkeys = Arc::new(HotkeyManager::new(&initial_settings.save_hotkey));
 
     let state = AppState {
         settings: Arc::new(Mutex::new(initial_settings.clone())),
         recorder: Arc::new(Mutex::new(ReplayRecorder::new(initial_settings))),
+        hotkeys: hotkeys.clone(),
         should_exit: Arc::new(AtomicBool::new(false)),
     };
 
@@ -306,14 +299,17 @@ pub fn run() {
     let recorder_for_detector = state.recorder.clone();
     let recorder_for_ticker = state.recorder.clone();
     let recorder_for_cb = state.recorder.clone();
+    let hotkeys_for_setup = hotkeys.clone();
 
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(state)
         .setup(move |app| {
             let handle = app.handle().clone();
 
-            // Wire Valorant Auto-Clip save callback so UI + optional chime fire on every auto-clipped kill!
+            // Wake listener so double-clicking Chronix.exe while in tray immediately reopens the window
+            instance_guard.spawn_wake_listener(handle.clone());
+
+            // Wire Valorant Auto-Clip save callback so UI + optional chime fire on every auto-clipped kill
             let cb_handle = handle.clone();
             recorder_for_cb
                 .lock()
@@ -327,19 +323,20 @@ pub fn run() {
             // 1. System tray
             tray::setup_tray(&handle)?;
 
-            // 2. Global shortcut (default Alt+F8)
-            if let Err(e) = register_save_hotkey(&handle, &initial_hotkey) {
-                eprintln!("[Chronix] Hotkey registration warning: {e}");
-            }
+            // 2. Conflict-free Win32 GetAsyncKeyState global hotkey poller (works in Admin games too!)
+            let hk_handle = handle.clone();
+            hotkeys_for_setup.spawn_poller(move || {
+                let _ = save_replay_internal(&hk_handle, None);
+            });
 
-            // 3. Background game process detector (Valorant, CS2, etc.)
+            // 3. Background game process detector (Valorant, CS2, Point Blank, etc.)
             game_detector::spawn_game_detector(
                 handle.clone(),
                 settings_for_detector,
                 recorder_for_detector,
             );
 
-            // 4. Status telemetry ticker (only emits when WebView window is open!)
+            // 4. Status telemetry ticker (only emits when WebView window is open)
             let ticker_handle = handle.clone();
             thread::spawn(move || loop {
                 thread::sleep(Duration::from_secs(1));
@@ -353,6 +350,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            set_hotkey_capture_paused,
             save_settings,
             get_status,
             start_buffer,
@@ -378,7 +376,7 @@ pub fn run() {
             let keep_in_tray = state.settings.lock().minimize_to_tray_on_close;
             let explicit_quit = state.should_exit.load(Ordering::SeqCst);
 
-            // Keep the ultra-light Rust daemon alive in the System Tray after WebView2 closes!
+            // Keep the ultra-light Rust daemon alive in the System Tray after WebView2 closes
             if keep_in_tray && !explicit_quit {
                 api.prevent_exit();
             } else {

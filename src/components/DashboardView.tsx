@@ -3,13 +3,10 @@ import {
   Play,
   Square,
   Bookmark,
-  Gamepad2,
   Download,
   AlertTriangle,
   Loader2,
   X,
-  ArrowUpRight,
-  Check,
 } from "lucide-react";
 import {
   AppSettings,
@@ -19,6 +16,7 @@ import {
   formatDuration,
 } from "../types";
 import type { AppSection } from "../App";
+import { BufferFieldCanvas } from "./BufferFieldCanvas";
 
 interface Props {
   settings: AppSettings;
@@ -33,14 +31,14 @@ interface Props {
 }
 
 const LOOKBACK_PRESETS = [
-  { label: "30 sec", hint: "Lightest", seconds: 30 },
-  { label: "1 min", hint: "Light", seconds: 60 },
-  { label: "2 min", hint: "Balanced", seconds: 120 },
-  { label: "3 min", hint: "Recommended", seconds: 180 },
-  { label: "5 min", hint: "Extended", seconds: 300 },
+  { label: "30 s", seconds: 30 },
+  { label: "1 min", seconds: 60 },
+  { label: "2 min", seconds: 120 },
+  { label: "3 min", seconds: 180 },
+  { label: "5 min", seconds: 300 },
 ];
 
-const GUIDE_STORAGE_KEY = "chronix_hide_quick_guide_v1";
+const GUIDE_STORAGE_KEY = "chronix_hide_quick_guide_v2";
 
 export const DashboardView: React.FC<Props> = ({
   settings,
@@ -77,17 +75,17 @@ export const DashboardView: React.FC<Props> = ({
   const estRam = estimateRamMb(settings.bitrateMbps, settings.lookbackSeconds);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col">
-      {/* Optional FFmpeg alert */}
+    <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-8 py-6">
+      {/* Optional Alerts */}
       {!status.ffmpegReady && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-signal-edge bg-signal-wash px-8 py-3">
-          <div className="flex items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-y border-rule py-3">
+          <div className="flex items-center gap-3 text-sm text-ink-2">
             <AlertTriangle
-              className="h-4 w-4 shrink-0 text-signal-hi"
-              strokeWidth={1.75}
+              className="h-4 w-4 shrink-0 text-accent"
+              strokeWidth={1.6}
               aria-hidden="true"
             />
-            <span className="text-ink">
+            <span>
               Optional FFmpeg is not installed yet (needed for Discord compression and 9:16 exports).
             </span>
           </div>
@@ -95,18 +93,18 @@ export const DashboardView: React.FC<Props> = ({
             type="button"
             onClick={onInstallFfmpeg}
             disabled={busyFfmpeg}
-            className="deck-action deck-action-sm whitespace-nowrap"
+            className="v-btn-line v-btn-sm"
           >
             {busyFfmpeg ? (
               <Loader2
                 className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
-                strokeWidth={1.75}
+                strokeWidth={1.6}
                 aria-hidden="true"
               />
             ) : (
-              <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             )}
-            <span>{busyFfmpeg ? "Downloading…" : "Install FFmpeg"}</span>
+            <span>{busyFfmpeg ? "Downloading..." : "Install FFmpeg"}</span>
           </button>
         </div>
       )}
@@ -114,82 +112,154 @@ export const DashboardView: React.FC<Props> = ({
       {status.lastError && (
         <div
           role="alert"
-          className="border-b border-danger-edge bg-danger-wash px-8 py-3 text-xs text-ink"
+          className="border-y border-danger-edge bg-danger-wash px-4 py-3 text-sm text-ink"
         >
-          <span className="font-semibold text-danger">Recorder error:</span>{" "}
+          <span className="font-normal text-danger">Recorder error:</span>{" "}
           <span>{status.lastError}</span>
         </div>
       )}
 
-      {/* Primary Split Broadcast Deck */}
+      {/* Stage Hero: Headline + Primary Actions on Left, Live Point-Cloud Buffer Stage on Right */}
       <section
-        aria-label="Instant replay deck"
-        className="grid grid-cols-12 border-b border-hair-strong"
+        aria-label="Instant replay stage"
+        className="grid grid-cols-12 items-stretch gap-8"
       >
-        {/* Left 7 cols: Live Timecode & Tape Buffer Monitor */}
-        <div className="col-span-12 flex flex-col justify-between gap-6 p-7 lg:col-span-7 lg:border-r lg:border-hair">
+        <div className="col-span-12 flex flex-col justify-between gap-8 lg:col-span-6">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-ink">
-                Instant Replay
-              </h1>
-              <span
-                role="status"
-                className={`rounded-sm border px-2 py-0.5 text-xs font-medium ${
-                  status.isRecording
-                    ? "border-live-edge bg-live-wash text-live"
-                    : "border-hair-strong bg-well text-slate"
-                }`}
+            <h1 className="text-4xl text-ink">
+              {status.isRecording
+                ? "Buffer live in memory."
+                : "Instant replay in RAM."}
+            </h1>
+            <p className="mt-4 max-w-[42ch] text-base text-ink-2">
+              Zero disk wear until you press{" "}
+              <kbd className="v-key">{settings.saveHotkey}</kbd> in any game.
+              {status.activeGame ? ` Watching ${status.activeGame}.` : ""}
+            </p>
+
+            {/* Primary & Secondary Pill Controls */}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              {status.isRecording ? (
+                <button
+                  type="button"
+                  onClick={onToggleRecording}
+                  disabled={!status.ffmpegReady}
+                  className="v-btn-danger"
+                >
+                  <Square className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                  <span>Stop recording</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onToggleRecording}
+                  disabled={!status.ffmpegReady}
+                  className="v-btn"
+                >
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                  <span>Start recording</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onSaveReplay()}
+                disabled={!status.isRecording || busySave || status.buffer.bufferedSeconds < 2}
+                className="v-btn-line"
               >
-                {status.isRecording ? "Recording" : "Standby"}
-              </span>
-              {status.activeGame && (
-                <span className="inline-flex items-center gap-1.5 rounded-sm border border-signal-edge bg-signal-wash px-2 py-0.5 text-xs font-medium text-signal-hi">
-                  <Gamepad2
-                    className="h-3.5 w-3.5 shrink-0"
-                    strokeWidth={1.75}
+                {busySave ? (
+                  <Loader2
+                    className="h-4 w-4 shrink-0 motion-safe:animate-spin"
+                    strokeWidth={1.6}
                     aria-hidden="true"
                   />
-                  <span>{status.activeGame}</span>
-                </span>
-              )}
+                ) : (
+                  <Bookmark className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                )}
+                <span>Save last {formatDuration(settings.lookbackSeconds)}</span>
+              </button>
             </div>
-            <p className="mt-1.5 text-sm text-slate">
-              Records continuously in RAM with zero SSD wear. Press{" "}
-              <kbd className="deck-keycap">{settings.saveHotkey}</kbd> anytime to save a clip.
-            </p>
           </div>
 
-          {/* Giant Timecode + Milled Tape Buffer Track */}
+          {/* 4-Column Hairline Telemetry Row */}
+          <dl className="grid grid-cols-2 gap-6 border-t border-rule pt-6 sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-muted">Buffered</dt>
+              <dd className="v-num mt-1 text-lg text-ink">
+                {formatDuration(status.buffer.bufferedSeconds)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Window</dt>
+              <dd className="v-num mt-1 text-lg text-ink">
+                {formatDuration(status.buffer.targetSeconds)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Memory</dt>
+              <dd className="v-num mt-1 text-lg text-ink">
+                {status.isRecording ? formatBytes(status.buffer.ramBytes) : `~${estRam}`}
+                {!status.isRecording && <span className="v-unit">MB</span>}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Save key</dt>
+              <dd className="mt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("games")}
+                  className="v-num cursor-pointer text-lg text-accent transition-colors duration-100 hover:text-accent-hi"
+                  title="Change save hotkey"
+                >
+                  {settings.saveHotkey}
+                </button>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        {/* Right 6 cols: Vantage Corner-Tick Live Buffer Stage */}
+        <div
+          className={`v-ticks col-span-12 flex flex-col justify-between p-6 lg:col-span-6 ${
+            status.isRecording ? "v-ticks-active" : ""
+          }`}
+        >
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="text-xs text-muted">Circular memory field</span>
+            <span className={`v-num text-xs ${status.isRecording ? "text-accent" : "text-muted"}`}>
+              {status.isRecording
+                ? `${Math.round(fillFraction * 100)}% filled`
+                : "Standby"}
+            </span>
+          </div>
+
+          {/* Live Point-Cloud Terrain Canvas */}
+          <div className="my-2 h-36 w-full">
+            <BufferFieldCanvas
+              fillFraction={fillFraction}
+              isRecording={status.isRecording}
+            />
+          </div>
+
+          {/* Measured Timecode + Hairline Buffer Bar */}
           <div>
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-4">
-              <div className="flex items-baseline gap-3">
-                <span className="font-display text-5xl font-bold leading-none tracking-tight tabular-nums text-ink">
+            <div className="mb-2.5 flex items-baseline justify-between gap-4">
+              <div className="flex items-baseline gap-2">
+                <span className="v-stat text-4xl text-ink">
                   {formatDuration(status.buffer.bufferedSeconds)}
                 </span>
-                <span className="text-base tabular-nums text-slate">
+                <span className="v-num text-sm text-muted">
                   / {formatDuration(status.buffer.targetSeconds)}
                 </span>
               </div>
-
-              <div className="flex items-baseline gap-4 text-xs text-slate">
-                <span>
-                  RAM used{" "}
-                  <strong className="font-medium tabular-nums text-ink">
-                    {formatBytes(status.buffer.ramBytes)}
-                  </strong>
-                </span>
-                <span>
-                  Est. max{" "}
-                  <strong className="font-medium tabular-nums text-signal-hi">
-                    ~{estRam} MB
-                  </strong>
-                </span>
-              </div>
+              <span className="v-num text-xs text-muted">
+                {settings.scaleHeight === 0 ? "Native" : `${settings.scaleHeight}p`}{" "}
+                {settings.fps} fps, {settings.bitrateMbps} Mbps
+              </span>
             </div>
 
             <div
-              className="deck-tape-track"
+              className="v-meter-track"
               role="progressbar"
               aria-label="Replay buffer fill in RAM"
               aria-valuenow={Math.round(fillFraction * 100)}
@@ -197,23 +267,14 @@ export const DashboardView: React.FC<Props> = ({
               aria-valuemax={100}
             >
               <div
-                className="deck-tape-fill"
+                className="v-meter-fill"
                 style={{ transform: `scaleX(${fillFraction})` }}
               />
-              <div className="deck-tape-cut" aria-hidden="true" />
-            </div>
-
-            <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted">
-              <span>0:00</span>
-              <span>{formatDuration(Math.round(status.buffer.targetSeconds * 0.25))}</span>
-              <span>{formatDuration(Math.round(status.buffer.targetSeconds * 0.5))}</span>
-              <span>{formatDuration(Math.round(status.buffer.targetSeconds * 0.75))}</span>
-              <span>{formatDuration(status.buffer.targetSeconds)}</span>
             </div>
 
             {status.isRecording && status.buffer.bufferedSeconds >= 5 && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hair pt-3">
-                <span className="text-xs text-slate">Quick save:</span>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">Quick save</span>
                 {[30, 60, 120].map((sec) =>
                   sec < settings.lookbackSeconds ? (
                     <button
@@ -221,9 +282,9 @@ export const DashboardView: React.FC<Props> = ({
                       type="button"
                       disabled={busySave}
                       onClick={() => onSaveReplay(sec)}
-                      className="deck-action deck-action-sm"
+                      className="v-pill"
                     >
-                      {sec < 60 ? `Last ${sec} sec` : `Last ${sec / 60} min`}
+                      {sec < 60 ? `${sec} s` : `${sec / 60} min`}
                     </button>
                   ) : null
                 )}
@@ -231,244 +292,151 @@ export const DashboardView: React.FC<Props> = ({
             )}
           </div>
         </div>
-
-        {/* Right 5 cols: Recessed Transport Control Bay */}
-        <div className="deck-well col-span-12 flex flex-col justify-between gap-5 p-7 lg:col-span-5">
-          <div>
-            <h2 className="text-sm font-semibold text-ink">Recorder Controls</h2>
-            <p className="mt-1 text-xs text-slate">
-              {status.isRecording
-                ? `Active in RAM. Press ${settings.saveHotkey} in-game or click Save below.`
-                : settings.autoRecordGames
-                ? "Starts automatically when a watched game opens, or start manually now."
-                : "Start recording before launching your game."}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2.5">
-            {status.isRecording ? (
-              <button
-                type="button"
-                onClick={onToggleRecording}
-                disabled={!status.ffmpegReady}
-                className="deck-action deck-action-danger w-full"
-              >
-                <Square className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
-                <span>Stop Recording</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onToggleRecording}
-                disabled={!status.ffmpegReady}
-                className="deck-btn-primary w-full"
-              >
-                <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
-                <span>Start Recording</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onSaveReplay()}
-              disabled={!status.isRecording || busySave || status.buffer.bufferedSeconds < 2}
-              className="deck-action w-full"
-            >
-              {busySave ? (
-                <Loader2
-                  className="h-4 w-4 shrink-0 motion-safe:animate-spin"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              ) : (
-                <Bookmark
-                  className="h-4 w-4 shrink-0 text-signal-hi"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              )}
-              <span>Save Last {formatDuration(settings.lookbackSeconds)}</span>
-            </button>
-
-            {!status.isRecording && (
-              <p className="text-xs text-slate">
-                Save becomes available once the recorder has been active for at least 2 seconds.
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between border-t border-hair pt-3 text-xs text-slate">
-            <span>Active hotkey</span>
-            <kbd className="deck-keycap">{settings.saveHotkey}</kbd>
-          </div>
-        </div>
       </section>
 
-      {/* Band 2: Tactile Hardware Lookback Duration Strip */}
-      <section aria-label="Replay lookback duration" className="border-b border-hair-strong">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hair px-7 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-ink">
-              How far back should Chronix record?
-            </h2>
-            <p className="text-xs text-slate">
-              Longer lookback durations use slightly more system RAM.
-            </p>
-          </div>
-          <span className="text-xs font-medium tabular-nums text-signal-hi">
-            Selected: {formatDuration(settings.lookbackSeconds)}
-          </span>
+      {/* Band 2: Inline Ruled Lookback Selector (no tile grid!) */}
+      <section
+        aria-label="Replay lookback duration"
+        className="flex flex-wrap items-center justify-between gap-4 border-y border-rule py-4"
+      >
+        <div>
+          <h2 className="text-lg text-ink">Lookback window</h2>
+          <p className="mt-1 text-sm text-muted">
+            Estimated peak RAM: <span className="v-num text-ink-2">~{estRam} MB</span>
+          </p>
         </div>
 
-        <div className="grid grid-cols-5 gap-2.5 px-7 py-4">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lookback presets">
           {LOOKBACK_PRESETS.map((preset) => {
             const active = settings.lookbackSeconds === preset.seconds;
-            const mb = estimateRamMb(settings.bitrateMbps, preset.seconds);
             return (
               <button
                 key={preset.seconds}
                 type="button"
                 aria-pressed={active}
                 onClick={() => onQuickLookback(preset.seconds)}
-                className="deck-key px-4 py-3.5"
+                className="v-pill v-num"
               >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="font-display text-base font-semibold tabular-nums">
-                    {preset.label}
-                  </span>
-                  {active && (
-                    <Check
-                      className="h-4 w-4 shrink-0 text-signal-hi"
-                      strokeWidth={2.2}
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-                <span className="mt-0.5 text-xs tabular-nums text-slate">
-                  {preset.hint}, ~{mb} MB
-                </span>
+                {preset.label}
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Bottom Architectural Split: Quick Guide + Feature Links */}
+      {/* Band 3: Ruled Feature Ledger + Compact Quick Start */}
       <section
-        aria-label="Quick guide and shortcuts"
-        className="grid flex-1 grid-cols-12"
+        aria-label="Workspace shortcuts and guide"
+        className="grid grid-cols-12 gap-10"
       >
-        <div className="col-span-12 p-7 lg:col-span-7 lg:border-r lg:border-hair">
+        <div className="col-span-12 lg:col-span-6">
+          <h2 className="text-lg text-ink">Active systems</h2>
+          <div className="mt-3 divide-y divide-rule border-t border-rule">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <div>
+                <p className="text-sm font-normal text-ink">VALORANT Auto-Clip</p>
+                <p className="text-xs text-muted">
+                  {settings.autoClipValorantKills
+                    ? settings.autoClipCombineReel
+                      ? `Combined match reel (${status.reelKills} kills)`
+                      : `Separate clip per ${settings.autoClipMinKills}K+`
+                    : "Paused"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("autoclip")}
+                className="v-btn-line v-btn-sm"
+              >
+                Configure
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <div>
+                <p className="text-sm font-normal text-ink">Video &amp; Audio</p>
+                <p className="v-num text-xs text-muted">
+                  {settings.scaleHeight === 0 ? "Native" : `${settings.scaleHeight}p`},{" "}
+                  {settings.fps} fps, {settings.bitrateMbps} Mbps
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("media")}
+                className="v-btn-line v-btn-sm"
+              >
+                Adjust
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <div>
+                <p className="text-sm font-normal text-ink">Custom Keybind &amp; Games</p>
+                <p className="text-xs text-muted">
+                  Save hotkey {settings.saveHotkey}, works in Administrator games
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("games")}
+                className="v-btn-line v-btn-sm"
+              >
+                Edit keybind
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-span-12 lg:col-span-6">
           {showGuide ? (
             <div>
               <div className="flex items-center justify-between gap-4">
-                <h2 className="text-sm font-semibold text-ink">
-                  Get started with Chronix in 3 steps
-                </h2>
+                <h2 className="text-lg text-ink">Quick start</h2>
                 <button
                   type="button"
                   onClick={dismissGuide}
-                  aria-label="Dismiss quick guide"
-                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs text-slate transition-colors duration-100 hover:text-ink"
+                  aria-label="Dismiss quick start"
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted transition-colors duration-100 hover:text-ink"
                 >
                   <span>Dismiss</span>
-                  <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 </button>
               </div>
 
-              <ol className="mt-4 divide-y divide-hair border-t border-hair text-xs">
-                <li className="flex items-baseline gap-4 py-2.5">
-                  <span className="w-5 shrink-0 font-mono text-signal-hi">01</span>
-                  <span className="text-slate">
-                    <strong className="font-medium text-ink">Click Start Recording</strong> or launch VALORANT to activate automatically.
+              <ol className="mt-3 divide-y divide-rule border-t border-rule text-sm">
+                <li className="flex items-baseline gap-5 py-2.5">
+                  <span className="v-num w-5 shrink-0 text-xs text-accent">01</span>
+                  <span className="text-ink-2">
+                    Click Start recording, or launch a watched game to activate automatically.
                   </span>
                 </li>
-                <li className="flex items-baseline gap-4 py-2.5">
-                  <span className="w-5 shrink-0 font-mono text-signal-hi">02</span>
-                  <span className="text-slate">
-                    <strong className="font-medium text-ink">Switch to Gaming Mode</strong> in the top bar for 0 MB UI RAM while playing.
+                <li className="flex items-baseline gap-5 py-2.5">
+                  <span className="v-num w-5 shrink-0 text-xs text-accent">02</span>
+                  <span className="text-ink-2">
+                    Switch to Gaming Mode in the top bar for 0 MB UI memory while playing.
                   </span>
                 </li>
-                <li className="flex items-baseline gap-4 py-2.5">
-                  <span className="w-5 shrink-0 font-mono text-signal-hi">03</span>
-                  <span className="text-slate">
-                    <strong className="font-medium text-ink">Press {settings.saveHotkey}</strong> anytime to save the last {formatDuration(settings.lookbackSeconds)} straight to Clips.
+                <li className="flex items-baseline gap-5 py-2.5">
+                  <span className="v-num w-5 shrink-0 text-xs text-accent">03</span>
+                  <span className="text-ink-2">
+                    Press {settings.saveHotkey} anytime to save the last{" "}
+                    {formatDuration(settings.lookbackSeconds)} straight to Clips.
                   </span>
                 </li>
               </ol>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Quick guide hidden</h2>
-                <p className="mt-0.5 text-xs text-slate">
-                  Need a quick reminder on how instant replay works?
-                </p>
-              </div>
+            <div className="flex items-center justify-between border-t border-rule pt-4">
+              <span className="text-sm text-muted">Quick start hidden</span>
               <button
                 type="button"
                 onClick={() => setShowGuide(true)}
-                className="deck-action deck-action-sm"
+                className="v-btn-line v-btn-sm"
               >
                 Show guide
               </button>
             </div>
           )}
-        </div>
-
-        {/* Right 5 cols: Hairline Section Jump Ledger */}
-        <div className="deck-well col-span-12 flex flex-col divide-y divide-hair lg:col-span-5">
-          <div className="flex flex-1 items-center justify-between gap-4 px-7 py-4">
-            <div className="min-w-0">
-              <p className="font-display text-sm font-semibold text-ink">
-                VALORANT Auto-Clip
-              </p>
-              <p className="mt-0.5 text-xs text-slate">
-                {settings.autoClipValorantKills
-                  ? settings.autoClipCombineReel
-                    ? `On: 1 combined highlight reel per match (${status.reelKills} kills)`
-                    : `On: separate clip per ${settings.autoClipMinKills}K+`
-                  : "Off, configure automatic kill clipping"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate("autoclip")}
-              className="deck-action deck-action-sm shrink-0 whitespace-nowrap"
-            >
-              <span>Configure</span>
-              <ArrowUpRight
-                className="h-3.5 w-3.5 shrink-0 text-signal-hi"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-
-          <div className="flex flex-1 items-center justify-between gap-4 px-7 py-4">
-            <div className="min-w-0">
-              <p className="font-display text-sm font-semibold text-ink">
-                Video &amp; Audio
-              </p>
-              <p className="mt-0.5 text-xs tabular-nums text-slate">
-                {settings.scaleHeight === 0 ? "Native" : `${settings.scaleHeight}p`} /{" "}
-                {settings.fps} FPS / {settings.bitrateMbps} Mbps, Game Audio{" "}
-                {settings.captureSystemAudio ? "On" : "Off"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate("media")}
-              className="deck-action deck-action-sm shrink-0 whitespace-nowrap"
-            >
-              <span>Adjust</span>
-              <ArrowUpRight
-                className="h-3.5 w-3.5 shrink-0 text-signal-hi"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
         </div>
       </section>
     </div>

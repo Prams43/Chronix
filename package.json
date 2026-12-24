@@ -1,7 +1,7 @@
 {
   "name": "chronix",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ultra-lightweight 100% native Rust open-source instant replay & game highlight clipper for Windows",
   "type": "module",
   "scripts": {
@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "lucide-react": "^1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
