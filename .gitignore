@@ -1,0 +1,31 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+release/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Tooling & Local State
+.hallmark/
+.env
+.env.*
+
+# IDE & OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

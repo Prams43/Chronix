@@ -1,0 +1,698 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: custom (Chronix Studio Deck) · idea: "Tactile dark studio broadcast console with overhead warm lighting, precision dot-matrix chassis, and physical crimson-red hardware keys" · vibe: "tactile dark studio hardware deck with crimson signal" · paper: oklch(13.5% 0.008 55) · accent: oklch(61% 0.22 26) · faces: Archivo + Rethink Sans + IBM Plex Mono · posture: Restrained · axes: dark/grotesk/warm · redesign: full · scope: app · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, elevated every interactive control with machined resting bevels, clear hover lift, mechanical press depression, and explicit active checkmarks */
+@import "tailwindcss";
+
+:root {
+  --color-well: oklch(10.5% 0.007 55);
+  --color-well-translucent: oklch(10.5% 0.007 55 / 0.82);
+  --color-paper: oklch(13.5% 0.008 55);
+  --color-surface: oklch(18.5% 0.009 55);
+  --color-surface-2: oklch(23% 0.01 55);
+  --color-surface-3: oklch(27% 0.01 55);
+  --color-muted: oklch(56% 0.01 62);
+  --color-slate: oklch(73% 0.01 66);
+  --color-ink: oklch(95% 0.01 75);
+
+  --color-signal: oklch(61% 0.22 26);
+  --color-signal-hi: oklch(68% 0.22 26);
+  --color-signal-press: oklch(54% 0.21 26);
+  --color-signal-ink: oklch(97% 0.005 75);
+  --color-signal-wash: oklch(61% 0.22 26 / 0.16);
+  --color-signal-edge: oklch(61% 0.22 26 / 0.58);
+
+  --color-live: oklch(76% 0.15 142);
+  --color-live-wash: oklch(76% 0.15 142 / 0.15);
+  --color-live-edge: oklch(76% 0.15 142 / 0.48);
+
+  --color-danger: oklch(68% 0.2 22);
+  --color-danger-wash: oklch(68% 0.2 22 / 0.15);
+  --color-danger-edge: oklch(68% 0.2 22 / 0.52);
+
+  --color-hair: oklch(95% 0.01 75 / 0.11);
+  --color-hair-strong: oklch(95% 0.01 75 / 0.22);
+  --color-bevel: oklch(95% 0.01 75 / 0.3);
+  --color-bevel-soft: oklch(95% 0.01 75 / 0.12);
+  --color-shadow-key: oklch(5% 0.005 55 / 0.65);
+  --color-shadow-recess: oklch(4% 0.005 55 / 0.55);
+  --color-focus: oklch(73% 0.21 26);
+
+  --color-bloom-warm: oklch(61% 0.18 26 / 0.09);
+  --color-bloom-cool: oklch(68% 0.04 235 / 0.05);
+  --color-dot-matrix: oklch(95% 0.01 75 / 0.075);
+  --color-tick: oklch(95% 0.01 75 / 0.16);
+  --color-tick-cut: oklch(10.5% 0.007 55 / 0.75);
+
+  --font-display: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Rethink Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 110ms;
+  --dur-short: 190ms;
+
+  --deck-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23g)' opacity='0.22'/></svg>");
+}
+
+@theme {
+  --color-well: var(--color-well);
+  --color-paper: var(--color-paper);
+  --color-surface: var(--color-surface);
+  --color-surface-2: var(--color-surface-2);
+  --color-surface-3: var(--color-surface-3);
+  --color-muted: var(--color-muted);
+  --color-slate: var(--color-slate);
+  --color-ink: var(--color-ink);
+  --color-signal: var(--color-signal);
+  --color-signal-hi: var(--color-signal-hi);
+  --color-signal-ink: var(--color-signal-ink);
+  --color-signal-wash: var(--color-signal-wash);
+  --color-signal-edge: var(--color-signal-edge);
+  --color-live: var(--color-live);
+  --color-live-wash: var(--color-live-wash);
+  --color-live-edge: var(--color-live-edge);
+  --color-danger: var(--color-danger);
+  --color-danger-wash: var(--color-danger-wash);
+  --color-danger-edge: var(--color-danger-edge);
+  --color-hair: var(--color-hair);
+  --color-hair-strong: var(--color-hair-strong);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    caret-color: var(--color-signal);
+    scrollbar-color: var(--color-surface-2) transparent;
+    scrollbar-width: thin;
+  }
+
+  body {
+    height: 100dvh;
+    user-select: none;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-signal-wash);
+    color: var(--color-ink);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-surface-2);
+  border-radius: var(--radius-xs);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-muted);
+}
+
+/* Tactile Atmospheric Studio Background (overhead tungsten lamp + precision dot matrix + micro grain) */
+.deck-stage {
+  position: relative;
+  background-color: var(--color-paper);
+  background-image: var(--deck-grain);
+  background-size: 140px 140px;
+  background-blend-mode: overlay;
+  isolation: isolate;
+}
+
+.deck-stage::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 56% 34% at 32% 4%, var(--color-bloom-warm), transparent 72%),
+    radial-gradient(ellipse 42% 38% at 88% 92%, var(--color-bloom-cool), transparent 74%);
+}
+
+.deck-stage::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--color-dot-matrix) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(105% 88% at 50% 35%, var(--color-ink) 25%, transparent 88%);
+}
+
+/* Recessed Studio Monitor Well (physically inset into chassis) */
+.deck-well {
+  background-color: var(--color-well-translucent);
+  box-shadow: inset 0 2px 10px var(--color-shadow-recess);
+}
+
+.deck-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Top Command Bar (solid anodized header locked at 0px shift) */
+.deck-topbar {
+  background-color: var(--color-well);
+  background-image: var(--deck-grain);
+  background-size: 140px 140px;
+  background-blend-mode: overlay;
+  border-bottom: 1px solid var(--color-hair-strong);
+}
+
+/* Rock-solid top navigation tab (rich hover surface + zero layout shift) */
+.deck-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: 100%;
+  padding-inline: var(--space-md);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-slate);
+  white-space: nowrap;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition:
+    color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-tab:hover {
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+  }
+}
+
+.deck-tab[aria-current="page"] {
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+  border-bottom-color: var(--color-signal);
+}
+
+.deck-tab:active {
+  background-color: var(--color-surface-2);
+}
+
+.deck-wordmark {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+/* Primary Physical Hardware Signal Button (Braun / TE tactile REC key) */
+.deck-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 42px;
+  padding-inline: var(--space-lg);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-signal-hi);
+  background-color: var(--color-signal);
+  color: var(--color-signal-ink);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 var(--color-bevel),
+    0 2px 6px var(--color-shadow-key);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-signal-hi);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 var(--color-bevel),
+      0 4px 10px var(--color-shadow-key);
+  }
+}
+
+.deck-btn-primary:active:not(:disabled) {
+  background-color: var(--color-signal-press);
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px var(--color-shadow-recess);
+}
+
+.deck-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Secondary Machined Graphite Hardware Control (clear bevel, crisp surface/border hover, physical press) */
+.deck-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-hair-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--color-bevel-soft);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-action:hover:not(:disabled) {
+    background-color: var(--color-surface-2);
+    border-color: var(--color-signal-edge);
+  }
+}
+
+.deck-action:active:not(:disabled) {
+  background-color: var(--color-well);
+  border-color: var(--color-signal);
+  transform: translateY(1px);
+}
+
+.deck-action:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.deck-action-sm {
+  min-height: 34px;
+  padding-inline: var(--space-sm);
+  font-size: 0.8125rem;
+}
+
+.deck-action-danger {
+  border-color: var(--color-danger-edge);
+  background-color: var(--color-danger-wash);
+  color: var(--color-danger);
+}
+
+@media (hover: hover) {
+  .deck-action-danger:hover:not(:disabled) {
+    border-color: var(--color-danger);
+    background-color: var(--color-danger-wash);
+    color: var(--color-ink);
+  }
+}
+
+/* Broadcast Tape Buffer Meter (inlaid milled channel) */
+.deck-tape-track {
+  position: relative;
+  height: 24px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-well);
+  border: 1px solid var(--color-hair-strong);
+  box-shadow: inset 0 2px 6px var(--color-shadow-recess);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--color-tick) 0 1px,
+    transparent 1px 12px
+  );
+}
+
+.deck-tape-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background-color: var(--color-signal);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.deck-tape-cut {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 10px,
+    var(--color-tick-cut) 10px 12px
+  );
+}
+
+/* Machined Form Fields */
+.deck-field {
+  height: 36px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-muted);
+  background-color: var(--color-well);
+  padding-inline: var(--space-sm);
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  outline: 2px solid transparent;
+  outline-offset: -3px;
+  box-shadow: inset 0 1px 3px var(--color-shadow-recess);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-field:hover:not(:disabled) {
+    border-color: var(--color-ink);
+    background-color: var(--color-surface);
+  }
+}
+
+.deck-field:focus-visible {
+  outline-color: var(--color-focus);
+  border-color: var(--color-signal);
+}
+
+.deck-field:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Mixing-Console Linear Fader Slider */
+.deck-fader {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-well);
+  border: 1px solid var(--color-hair-strong);
+  cursor: pointer;
+}
+
+.deck-fader::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 22px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-ink);
+  border: 1px solid var(--color-well);
+  box-shadow: 0 2px 5px var(--color-shadow-key);
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-fader:hover:not(:disabled)::-webkit-slider-thumb {
+    background-color: var(--color-signal-hi);
+    transform: scale(1.06);
+  }
+}
+
+.deck-fader:active:not(:disabled)::-webkit-slider-thumb {
+  background-color: var(--color-signal);
+  transform: scale(0.96);
+}
+
+.deck-fader:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Industrial Rectangular Rocker Switch */
+.deck-switch {
+  position: relative;
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-hair-strong);
+  background-color: var(--color-well);
+  cursor: pointer;
+  box-shadow: inset 0 1px 4px var(--color-shadow-recess);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .deck-switch:hover:not(:disabled) {
+    border-color: var(--color-slate);
+  }
+}
+
+.deck-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-slate);
+  box-shadow: 0 1px 3px var(--color-shadow-key);
+  transform: translateX(0);
+  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.deck-switch:checked {
+  border-color: var(--color-signal-edge);
+  background-color: var(--color-signal-wash);
+}
+
+.deck-switch:checked::after {
+  background-color: var(--color-signal);
+  transform: translateX(20px);
+}
+
+.deck-switch:active:not(:disabled)::after {
+  background-color: var(--color-ink);
+}
+
+.deck-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Sculpted Hardware Keycap */
+.deck-keycap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-hair-strong);
+  border-bottom-width: 2px;
+  background-color: var(--color-surface);
+  padding: var(--space-3xs) var(--space-xs);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  line-height: 1.3;
+}
+
+@layer components {
+  /* Tactile Hardware Option Key (clearly clickable surface, hover lift, press depression, vermilion active bar) */
+  .deck-key {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-hair);
+    background-color: var(--color-surface);
+    color: var(--color-slate);
+    text-align: left;
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 var(--color-bevel-soft),
+      0 1px 2px var(--color-shadow-key);
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out),
+      box-shadow var(--dur-micro) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .deck-key:hover:not(:disabled) {
+      background-color: var(--color-surface-2);
+      border-color: var(--color-hair-strong);
+      color: var(--color-ink);
+    }
+  }
+
+  .deck-key:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px var(--color-shadow-recess);
+  }
+
+  .deck-key[aria-pressed="true"] {
+    background-color: var(--color-signal-wash);
+    border-color: var(--color-signal-edge);
+    color: var(--color-ink);
+    box-shadow: inset 0 2px 0 var(--color-signal);
+  }
+
+  .deck-key:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Tactile Radio Choice Key */
+  .deck-radio-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    padding: var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-hair);
+    background-color: var(--color-surface);
+    color: var(--color-slate);
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 var(--color-bevel-soft),
+      0 1px 2px var(--color-shadow-key);
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .deck-radio-cell:hover {
+      background-color: var(--color-surface-2);
+      border-color: var(--color-hair-strong);
+    }
+  }
+
+  .deck-radio-cell:active {
+    transform: translateY(1px);
+  }
+
+  .deck-radio-cell:has(input:checked) {
+    background-color: var(--color-signal-wash);
+    border-color: var(--color-signal-edge);
+    color: var(--color-ink);
+    box-shadow: inset 0 2px 0 var(--color-signal);
+  }
+
+  .deck-radio-cell:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .deck-radio-cell:has(input:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Interactive Hotkey Chip */
+  .deck-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding-inline: var(--space-sm);
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-hair-strong);
+    background-color: var(--color-surface);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-slate);
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--color-bevel-soft);
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .deck-chip:hover {
+      background-color: var(--color-surface-2);
+      border-color: var(--color-ink);
+      color: var(--color-ink);
+    }
+  }
+
+  .deck-chip:active {
+    transform: translateY(1px);
+  }
+
+  .deck-chip[aria-pressed="true"] {
+    background-color: var(--color-signal-wash);
+    border-color: var(--color-signal-edge);
+    color: var(--color-signal-hi);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
