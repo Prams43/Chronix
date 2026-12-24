@@ -11,7 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/Prams43/Chronix/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Prams43/Chronix?style=flat-square&color=DC2626&label=Download" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/Prams43/Chronix?style=flat-square&color=DC2626&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Prams43/Chronix/releases">
+    <img src="https://img.shields.io/github/downloads/Prams43/Chronix/total?style=flat-square&color=272523&label=Downloads" alt="Total Downloads" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-1c1b19?style=flat-square" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Engine-100%25%20Native%20Rust-1c1b19?style=flat-square" alt="100% Native Rust" />
@@ -21,8 +24,35 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.0/Chronix-0.1.0-Setup.exe"><strong>Download Installer (3.36 MB)</strong></a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.0/Chronix.exe"><strong>Download Portable (12.23 MB)</strong></a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Prams43/Chronix/releases/tag/v0.1.0">Release Notes (v0.1.0)</a>
+</p>
+
+<p align="center">
   <img src="assets/chronix-home.png" alt="Chronix Instant Replay Deck" width="880" />
 </p>
+
+---
+
+## Download &amp; Install
+
+Grab the latest Windows 10/11 (64-bit) build from [**Chronix v0.1.0**](https://github.com/Prams43/Chronix/releases/tag/v0.1.0):
+
+| Package | Size | Direct Download | Best For |
+| --- | --- | --- | --- |
+| **Windows Installer** | 3.36 MB | [`Chronix-0.1.0-Setup.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.0/Chronix-0.1.0-Setup.exe) | Recommended: adds Start Menu shortcut, Desktop shortcut, and Uninstaller |
+| **Portable Executable** | 12.23 MB | [`Chronix.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.0/Chronix.exe) | Zero installation: double-click and run anywhere |
+
+> **Note on Windows SmartScreen:** Because this open-source binary is not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info**, then **Run anyway** (or build directly from source below).
+
+### Quick Start
+
+1. Open **Chronix** and choose your lookback duration (`30 sec` to `5 min`, default `3 min`).
+2. Click **Gaming Mode** (or close the window) to minimize Chronix to the Windows System Tray with **0 MB UI RAM**.
+3. Launch **VALORANT** (or any watched game). Recording starts automatically in RAM. Press **`Alt+F8`** anytime to save the last 3 minutes, or let **Auto-Clip** stitch your kills into a single match highlight reel automatically.
 
 ---
 
@@ -35,17 +65,8 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 | **CPU Usage** | ~0.2% |
 | **SSD / Disk Writes while Playing** | 0 MB/s (RAM Ring Buffer) |
 | **UI RAM when Closed to Tray** | 0 MB (WebView2 destroyed completely) |
-| **Installer / Portable Binary Size** | 3.4 MB Installer / 12.2 MB Portable |
+| **Installer / Portable Binary Size** | 3.36 MB Installer / 12.23 MB Portable |
 | **Anti-Cheat Compatibility** | 100% Vanguard-Safe (DXGI + passive read-only pixel &amp; log detection) |
-
-## Download
-
-Grab the latest Windows build from [**GitHub Releases**](https://github.com/Prams43/Chronix/releases/latest):
-
-- **`Chronix-0.1.0-Setup.exe`** (~3.4 MB): Standard Windows installer with Start Menu &amp; Desktop shortcuts.
-- **`Chronix.exe`** (~12.2 MB): Standalone portable executable, no installation required.
-
-> Requires Windows 10/11 (64-bit) with WebView2 Runtime (pre-installed on modern Windows).
 
 ## Features
 
@@ -73,15 +94,15 @@ Grab the latest Windows build from [**GitHub Releases**](https://github.com/Pram
 ## Architecture
 
 ```text
-DXGI Desktop Duplication ──▶ D3D11 VideoProcessor (BGRA → NV12 + 16:9 Stretch)
-                                   │
-                                   ├──▶ Media Foundation H.264/HEVC GPU Encoder ──┐
-                                   └──▶ 6.6 Hz Killfeed ROI Pixel Detector        │
-                                                                                  ▼
-Native WASAPI Audio (Game + Mic) ──▶ Media Foundation AAC-LC Encoder ──▶ RAM Ring Buffer
-                                                                                  │
-                              Global Hotkey / Auto-Clip / Match-End Trigger ──────┤
-                                                                                  ▼
+DXGI Desktop Duplication --> D3D11 VideoProcessor (BGRA -> NV12 + 16:9 Stretch)
+                                   |
+                                   +--> Media Foundation H.264/HEVC GPU Encoder --+
+                                   +--> 6.6 Hz Killfeed ROI Pixel Detector        |
+                                                                                  v
+Native WASAPI Audio (Game + Mic) --> Media Foundation AAC-LC Encoder --> RAM Ring Buffer
+                                                                                  |
+                              Global Hotkey / Auto-Clip / Match-End Trigger ------+
+                                                                                  v
                                                                    Pure-Rust MP4 Writer (.mp4)
 ```
 
