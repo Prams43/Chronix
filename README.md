@@ -42,15 +42,15 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 
 Grab the latest Windows build from [**GitHub Releases**](https://github.com/Prams43/Chronix/releases/latest):
 
-- **`Chronix-0.1.0-Setup.exe`** (~3.4 MB) — Standard Windows installer with Start Menu &amp; Desktop shortcuts.
-- **`Chronix.exe`** (~12.2 MB) — Standalone portable executable, no installation required.
+- **`Chronix-0.1.0-Setup.exe`** (~3.4 MB): Standard Windows installer with Start Menu &amp; Desktop shortcuts.
+- **`Chronix.exe`** (~12.2 MB): Standalone portable executable, no installation required.
 
 > Requires Windows 10/11 (64-bit) with WebView2 Runtime (pre-installed on modern Windows).
 
 ## Features
 
 - **RAM Ring Buffer (15 sec to 10 min lookback):** Continuously buffers encoded H.264/HEVC video and AAC audio in RAM with **zero disk writes** until you save.
-- **Instant Save via Global Hotkey (`Alt+F8`):** Writes your last 30 seconds to 10 minutes to MP4 in milliseconds using a pure-Rust MP4 writer — no re-encoding and no FFmpeg required for recording.
+- **Instant Save via Global Hotkey (`Alt+F8`):** Writes your last 30 seconds to 10 minutes to MP4 in milliseconds using a pure-Rust MP4 writer, with no re-encoding and no FFmpeg required for recording.
 - **100% Native Windows Capture Pipeline:**
   - **DXGI Desktop Duplication + D3D11 VideoProcessor** for zero-copy GPU BGRA-to-NV12 conversion.
   - **Stretched Resolution Support:** Automatically scales 4:3 / 5:4 stretched gameplay (e.g., `1440x1080`, `1280x960`) to full 16:9 with zero black bars.
@@ -117,4 +117,4 @@ Issues, bug reports, and pull requests are welcome! Feel free to open an issue i
 
 ## License
 
-[MIT License](LICENSE) — free to use, modify, and distribute.
+[MIT License](LICENSE): free to use, modify, and distribute.
