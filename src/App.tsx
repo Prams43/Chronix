@@ -247,10 +247,31 @@ export function App() {
   };
 
   const handleDeleteClip = async (path: string) => {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      setClips((prev) => prev.filter((c) => c.path !== path));
+      pushToast("success", "Clip deleted.");
+      return;
+    }
     try {
       await invoke("delete_clip", { path });
       pushToast("success", "Clip deleted.");
+      await refreshClips();
+    } catch (err) {
+      pushToast("error", String(err));
+    }
+  };
+
+  const handleDeleteClips = async (paths: string[]) => {
+    if (paths.length === 0) return;
+    if (!isTauriRuntime()) {
+      const removeSet = new Set(paths);
+      setClips((prev) => prev.filter((c) => !removeSet.has(c.path)));
+      pushToast("success", `Deleted ${paths.length} ${paths.length === 1 ? "clip" : "clips"}.`);
+      return;
+    }
+    try {
+      const count = await invoke<number>("delete_clips", { paths });
+      pushToast("success", `Deleted ${count} ${count === 1 ? "clip" : "clips"}.`);
       await refreshClips();
     } catch (err) {
       pushToast("error", String(err));
@@ -483,6 +504,7 @@ export function App() {
             onRefresh={refreshClips}
             onOpenFolder={() => isTauriRuntime() && invoke("open_clips_folder")}
             onDelete={handleDeleteClip}
+            onDeleteMany={handleDeleteClips}
             onTrim={handleTrimClip}
             onCompressDiscord={handleCompressDiscord}
             onExportVertical={handleExportVertical}

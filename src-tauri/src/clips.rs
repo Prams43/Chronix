@@ -85,7 +85,28 @@ pub fn list_clips(output_dir: &str) -> Vec<ClipItem> {
 }
 
 pub fn delete_clip(path: &str) -> Result<(), String> {
-    fs::remove_file(path).map_err(|e| format!("Gagal menghapus klip: {e}"))
+    fs::remove_file(path).map_err(|e| format!("Failed to delete clip: {e}"))
+}
+
+pub fn delete_clips(paths: &[String]) -> Result<usize, String> {
+    if paths.is_empty() {
+        return Ok(0);
+    }
+    let mut deleted = 0usize;
+    let mut last_err: Option<String> = None;
+    for path in paths {
+        match fs::remove_file(path) {
+            Ok(()) => deleted += 1,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => last_err = Some(format!("Failed to delete {path}: {e}")),
+        }
+    }
+    if deleted == 0 {
+        if let Some(err) = last_err {
+            return Err(err);
+        }
+    }
+    Ok(deleted)
 }
 
 pub fn open_folder(dir: &str) -> Result<(), String> {

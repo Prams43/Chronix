@@ -232,6 +232,11 @@ fn delete_clip(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn delete_clips(paths: Vec<String>) -> Result<usize, String> {
+    clips::delete_clips(&paths)
+}
+
+#[tauri::command]
 fn open_clips_folder(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state.settings.lock().output_dir.clone();
     clips::open_folder(&dir)
@@ -361,6 +366,7 @@ pub fn run() {
             install_ffmpeg_auto,
             list_clips,
             delete_clip,
+            delete_clips,
             open_clips_folder,
             trim_clip,
             compress_for_discord,

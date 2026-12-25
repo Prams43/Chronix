@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   Film,
@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Loader2,
   Clock,
+  X,
 } from "lucide-react";
 import { ClipItem, formatBytes, formatDuration } from "../types";
 
@@ -18,6 +19,7 @@ interface Props {
   onRefresh: () => void;
   onOpenFolder: () => void;
   onDelete: (path: string) => Promise<void>;
+  onDeleteMany: (paths: string[]) => Promise<void>;
   onTrim: (path: string, start: number, end: number) => Promise<void>;
   onCompressDiscord: (path: string, start?: number, end?: number) => Promise<void>;
   onExportVertical: (path: string, start?: number, end?: number) => Promise<void>;
@@ -32,22 +34,39 @@ export const ClipsView: React.FC<Props> = ({
   onRefresh,
   onOpenFolder,
   onDelete,
+  onDeleteMany,
   onTrim,
   onCompressDiscord,
   onExportVertical,
   onGoHome,
 }) => {
   const [selected, setSelected] = useState<ClipItem | null>(null);
+  const [checkedPaths, setCheckedPaths] = useState<Set<string>>(() => new Set());
+  const [lastAnchorIdx, setLastAnchorIdx] = useState<number | null>(null);
+  const [confirmMode, setConfirmMode] = useState<"none" | "selected" | "all">("none");
   const [trimStart, setTrimStart] = useState<number>(0);
   const [trimEnd, setTrimEnd] = useState<number>(0);
   const [videoDuration, setVideoDuration] = useState<number>(0);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
+  // Sync preview selection and prune deleted paths from checked set
   useEffect(() => {
+    const validPaths = new Set(clips.map((c) => c.path));
+    setCheckedPaths((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((p) => {
+        if (validPaths.has(p)) next.add(p);
+        else changed = true;
+      });
+      return changed ? next : prev;
+    });
+
     if (!selected && clips.length > 0) {
       setSelected(clips[0]);
-    } else if (selected && !clips.some((c) => c.path === selected.path)) {
+    } else if (selected && !validPaths.has(selected.path)) {
       setSelected(clips[0] ?? null);
     }
   }, [clips, selected]);
@@ -57,6 +76,35 @@ export const ClipsView: React.FC<Props> = ({
     setTrimEnd(selected?.durationSeconds ?? 0);
     setVideoDuration(selected?.durationSeconds ?? 0);
   }, [selected?.path]);
+
+  const checkedCount = checkedPaths.size;
+  const allChecked = clips.length > 0 && checkedCount === clips.length;
+  const someChecked = checkedCount > 0 && checkedCount < clips.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someChecked;
+    }
+  }, [someChecked]);
+
+  // Reset confirmation prompt if selection empties
+  useEffect(() => {
+    if (confirmMode === "selected" && checkedCount === 0) {
+      setConfirmMode("none");
+    }
+    if (clips.length === 0 && confirmMode !== "none") {
+      setConfirmMode("none");
+    }
+  }, [checkedCount, clips.length, confirmMode]);
+
+  const checkedSizeBytes = useMemo(() => {
+    if (checkedCount === 0) return 0;
+    let total = 0;
+    for (const c of clips) {
+      if (checkedPaths.has(c.path)) total += c.sizeBytes;
+    }
+    return total;
+  }, [clips, checkedPaths, checkedCount]);
 
   const handleLoadedMetadata = () => {
     const dur = videoRef.current?.duration ?? 0;
@@ -76,6 +124,57 @@ export const ClipsView: React.FC<Props> = ({
     }
   };
 
+  const toggleCheck = (clip: ClipItem, idx: number, shiftKey: boolean) => {
+    setConfirmMode("none");
+    setCheckedPaths((prev) => {
+      const next = new Set(prev);
+      const willCheck = !next.has(clip.path);
+
+      if (shiftKey && lastAnchorIdx !== null && lastAnchorIdx < clips.length) {
+        const lo = Math.min(lastAnchorIdx, idx);
+        const hi = Math.max(lastAnchorIdx, idx);
+        for (let i = lo; i <= hi; i++) {
+          if (willCheck) next.add(clips[i].path);
+          else next.delete(clips[i].path);
+        }
+      } else {
+        if (willCheck) next.add(clip.path);
+        else next.delete(clip.path);
+      }
+      return next;
+    });
+    setLastAnchorIdx(idx);
+  };
+
+  const toggleSelectAll = () => {
+    setConfirmMode("none");
+    if (allChecked) {
+      setCheckedPaths(new Set());
+    } else {
+      setCheckedPaths(new Set(clips.map((c) => c.path)));
+    }
+  };
+
+  const executeDeleteSelected = async () => {
+    const paths = Array.from(checkedPaths);
+    if (paths.length === 0) return;
+    setConfirmMode("none");
+    await runAction("delete-many", async () => {
+      await onDeleteMany(paths);
+      setCheckedPaths(new Set());
+    });
+  };
+
+  const executeDeleteAll = async () => {
+    const paths = clips.map((c) => c.path);
+    if (paths.length === 0) return;
+    setConfirmMode("none");
+    await runAction("delete-all", async () => {
+      await onDeleteMany(paths);
+      setCheckedPaths(new Set());
+    });
+  };
+
   const hasCustomRange =
     videoDuration > 0 && (trimStart > 0.2 || trimEnd < videoDuration - 0.2);
 
@@ -89,11 +188,11 @@ export const ClipsView: React.FC<Props> = ({
             <span className="v-num text-xl text-muted">({clips.length})</span>
           </h1>
           <p className="mt-1 text-sm text-ink-2">
-            Trim losslessly, compress under 10 MB for Discord, or export 9:16 vertical.
+            Trim losslessly, compress under 10 MB for Discord, export 9:16 vertical, or batch delete clips.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onRefresh}
@@ -102,6 +201,7 @@ export const ClipsView: React.FC<Props> = ({
             <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Refresh</span>
           </button>
+
           <button
             type="button"
             onClick={onOpenFolder}
@@ -110,6 +210,48 @@ export const ClipsView: React.FC<Props> = ({
             <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Open folder</span>
           </button>
+
+          {clips.length > 0 &&
+            (confirmMode === "all" ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!!busyAction}
+                  onClick={() => void executeDeleteAll()}
+                  className="v-btn v-btn-sm"
+                >
+                  {busyAction === "delete-all" ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  )}
+                  <span>Confirm delete all ({clips.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmMode("none")}
+                  className="v-btn-line v-btn-sm"
+                  aria-label="Cancel delete all"
+                >
+                  <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Cancel</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={!!busyAction}
+                onClick={() => setConfirmMode("all")}
+                className="v-btn-danger v-btn-sm"
+              >
+                <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span>Delete all</span>
+              </button>
+            ))}
         </div>
       </div>
 
@@ -130,16 +272,89 @@ export const ClipsView: React.FC<Props> = ({
         </div>
       ) : (
         <div className="mt-5 grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden">
-          {/* Left 4 cols: Ruled Clip Index */}
+          {/* Left 4 cols: Ruled Clip Index with Multi-Select Checkboxes */}
           <div className="col-span-4 flex min-h-0 flex-col overflow-hidden border-r border-rule pr-4">
-            <div className="flex shrink-0 items-center justify-between border-b border-rule pb-2.5 text-xs text-muted">
-              <span>Saved videos</span>
-              <span className="v-num">{clips.length}</span>
+            {/* Rail Header: Select All + Count */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rule pb-2.5 text-xs">
+              <label className="flex cursor-pointer items-center gap-2.5 text-ink-2">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allChecked}
+                  onChange={toggleSelectAll}
+                  className="v-check"
+                  aria-label="Select all clips"
+                />
+                <span>
+                  {checkedCount > 0 ? `${checkedCount} selected` : "Select all"}
+                </span>
+              </label>
+
+              <span className="v-num text-muted">
+                {checkedCount > 0
+                  ? formatBytes(checkedSizeBytes)
+                  : `${clips.length} files`}
+              </span>
             </div>
 
+            {/* Batch Delete Bar (appears when 1 or more clips are checked) */}
+            {checkedCount > 0 && (
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2 px-2.5 py-2">
+                {confirmMode === "selected" ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!!busyAction}
+                      onClick={() => void executeDeleteSelected()}
+                      className="v-btn v-btn-sm"
+                    >
+                      {busyAction === "delete-many" ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                      )}
+                      <span>Confirm ({checkedCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmMode("none")}
+                      className="v-btn-line v-btn-sm"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!!busyAction}
+                      onClick={() => setConfirmMode("selected")}
+                      className="v-btn-danger v-btn-sm"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                      <span>Delete selected ({checkedCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCheckedPaths(new Set())}
+                      className="cursor-pointer px-1.5 text-xs text-muted transition-colors duration-100 hover:text-ink"
+                    >
+                      Clear
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Clip Rows */}
             <div className="v-thin-scroll min-h-0 flex-1 divide-y divide-rule overflow-y-auto">
-              {clips.map((clip) => {
+              {clips.map((clip, idx) => {
                 const isSelected = selected?.path === clip.path;
+                const isChecked = checkedPaths.has(clip.path);
                 const dateStr = new Date(clip.modifiedEpochMs).toLocaleString("en-US", {
                   month: "short",
                   day: "2-digit",
@@ -147,32 +362,50 @@ export const ClipsView: React.FC<Props> = ({
                   minute: "2-digit",
                 });
                 return (
-                  <button
+                  <div
                     key={clip.path}
-                    type="button"
-                    onClick={() => setSelected(clip)}
-                    aria-current={isSelected ? "true" : undefined}
-                    className={`flex w-full cursor-pointer flex-col gap-1 border-l-2 py-3 pl-3 pr-2 text-left transition-colors duration-100 ${
+                    className={`flex items-start gap-2.5 border-l-2 py-2.5 pl-2.5 pr-2 transition-colors duration-100 ${
                       isSelected
                         ? "border-l-accent bg-paper-2"
-                        : "border-l-transparent hover:bg-paper-2/60"
+                        : isChecked
+                          ? "border-l-accent-edge bg-paper-2/50"
+                          : "border-l-transparent hover:bg-paper-2/60"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className={isSelected ? "text-accent" : "text-ink-2"}>
-                        {clip.gameTag}
-                      </span>
-                      <span className="v-num text-muted">{formatBytes(clip.sizeBytes)}</span>
-                    </div>
-                    <p className="truncate text-xs font-normal text-ink">{clip.filename}</p>
-                    <div className="flex items-center justify-between text-xs text-muted">
-                      <span>{dateStr}</span>
-                      <span className="v-num inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                        {formatDuration(clip.durationSeconds)}
-                      </span>
-                    </div>
-                  </button>
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {}}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCheck(clip, idx, e.shiftKey);
+                      }}
+                      className="v-check mt-0.5"
+                      aria-label={`Select ${clip.filename}`}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setSelected(clip)}
+                      aria-current={isSelected ? "true" : undefined}
+                      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 text-left"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className={isSelected ? "text-accent" : "text-ink-2"}>
+                          {clip.gameTag}
+                        </span>
+                        <span className="v-num text-muted">{formatBytes(clip.sizeBytes)}</span>
+                      </div>
+                      <p className="truncate text-xs font-normal text-ink">{clip.filename}</p>
+                      <div className="flex items-center justify-between text-xs text-muted">
+                        <span>{dateStr}</span>
+                        <span className="v-num inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                          {formatDuration(clip.durationSeconds)}
+                        </span>
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>
