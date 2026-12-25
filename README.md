@@ -24,9 +24,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Prams43/Chronix/releases/latest"><strong>Download Latest Release (v0.1.1)</strong></a>
+  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix-0.1.1-Setup.exe"><strong>Download Installer (3.34 MB)</strong></a>
   &nbsp;|&nbsp;
-  <a href="https://github.com/Prams43/Chronix/releases">All Releases</a>
+  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix.exe"><strong>Download Portable (12.12 MB)</strong></a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Prams43/Chronix/releases/tag/v0.1.1">Release Notes (v0.1.1)</a>
 </p>
 
 <p align="center">
@@ -37,12 +39,12 @@
 
 ## Download &amp; Install
 
-Grab the latest Windows 10/11 (64-bit) build from [**GitHub Releases**](https://github.com/Prams43/Chronix/releases/latest):
+Grab the latest Windows 10/11 (64-bit) build from [**Chronix v0.1.1**](https://github.com/Prams43/Chronix/releases/tag/v0.1.1):
 
-| Package | Description |
-| --- | --- |
-| **Windows Installer (`Chronix-0.1.1-Setup.exe`)** | Recommended: adds Start Menu shortcut, Desktop shortcut, and Uninstaller |
-| **Portable Executable (`Chronix.exe`)** | Zero installation: double-click and run anywhere |
+| Package | Size | Direct Download | Best For |
+| --- | --- | --- | --- |
+| **Windows Installer** | 3.34 MB | [`Chronix-0.1.1-Setup.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix-0.1.1-Setup.exe) | Recommended: adds Start Menu shortcut, Desktop shortcut, Uninstaller, and auto-closes older versions on upgrade |
+| **Portable Executable** | 12.12 MB | [`Chronix.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix.exe) | Zero installation: double-click and run anywhere |
 
 > **Note on Windows SmartScreen:** Because this open-source binary is not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info**, then **Run anyway** (or build directly from source below).
 
@@ -64,6 +66,7 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 | **CPU Usage** | ~0.2% |
 | **SSD / Disk Writes while Playing** | 0 MB/s (RAM Ring Buffer) |
 | **UI RAM when Closed to Tray** | 0 MB (WebView2 destroyed completely) |
+| **Installer / Portable Binary Size** | 3.34 MB Installer / 12.12 MB Portable |
 | **Anti-Cheat Compatibility** | 100% Vanguard-Safe (DXGI + passive read-only pixel &amp; log detection) |
 
 ## Features
@@ -82,7 +85,7 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
   - Passively detects kills from GPU-cropped top-right killfeed pixels (zero DLL injection, zero process memory reading).
   - **Match Highlight Reel Mode:** Automatically stitches every kill from a Deathmatch or Competitive match into **one combined highlight MP4** when the match ends, or saves each kill individually.
 - **Zero-RAM Gaming Mode (System Tray):** Closing the window destroys the WebView2 UI process completely while the lightweight Rust recorder stays active in the background.
-- **Built-in Clips Library &amp; Quick Editor:** Play clips, perform lossless trims, compress under 10 MB for Discord, or export 9:16 vertical videos for TikTok/Reels/Shorts.
+- **Built-in Clips Library &amp; Quick Editor:** Play clips, perform lossless trims, compress under 10 MB for Discord, export 9:16 vertical videos for TikTok/Reels/Shorts, and manage clips fast with multi-select (`Select all` + `Shift+Click`), **Delete selected**, and **Delete all**.
 
 <details>
 <summary>More screenshots</summary>
