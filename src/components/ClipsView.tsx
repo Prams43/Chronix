@@ -25,7 +25,7 @@ interface Props {
 }
 
 const VIDEO_POSTER =
-  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='100%25' height='100%25' fill='%23070b0e'/></svg>";
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='100%25' height='100%25' fill='%230c0808'/></svg>";
 
 export const ClipsView: React.FC<Props> = ({
   clips,

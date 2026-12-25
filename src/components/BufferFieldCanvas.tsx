@@ -30,10 +30,10 @@ export const BufferFieldCanvas: React.FC<Props> = ({ fillFraction, isRecording }
     if (!ctx) return;
 
     const styles = getComputedStyle(document.documentElement);
-    const ptLo = styles.getPropertyValue("--point-lo").trim() || "oklch(42% 0.04 245)";
-    const ptMid = styles.getPropertyValue("--point-mid").trim() || "oklch(70% 0.04 232)";
-    const ptHi = styles.getPropertyValue("--point-hi").trim() || "oklch(96% 0.02 215)";
-    const ptAccent = styles.getPropertyValue("--color-accent").trim() || "oklch(89% 0.19 126)";
+    const ptLo = styles.getPropertyValue("--point-lo").trim() || "oklch(35% 0.032 20)";
+    const ptMid = styles.getPropertyValue("--point-mid").trim() || "oklch(54% 0.085 22)";
+    const ptHi = styles.getPropertyValue("--point-hi").trim() || "oklch(90% 0.035 30)";
+    const ptAccent = styles.getPropertyValue("--point-signal").trim() || "oklch(64% 0.215 25)";
 
     // Deterministic terrain ridge cloud (no random flicker)
     const cols = 48;

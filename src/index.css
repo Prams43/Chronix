@@ -1,31 +1,36 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage · dealt: 2/3, seed lightweight-native-desktop-instant-4376·4fa3e456·2026-12-24·r0 · vantage: terrain/steel · posture: Restrained · redesign: full · scope: app · v2.0.0 */
-/* critique: Replaced dark-red boxed gaming tiles with Vantage blue-black obsidian, Geologica 300 SHRP 100 heads, corner-tick frames, ruled switch ledgers, live point-cloud buffer sweep, and a single electric-lime pill CTA. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage · dealt: 2/3, seed lightweight-native-desktop-instant-4376·4fa3e456·2026-12-24·r0 · vantage: terrain/crimson · posture: Restrained · redesign: full · scope: app · v2.0.0 */
+/* critique: Calibrated Vantage obsidian material to Leica crimson accent (matching Chronix C+star mark) with a global interactive micro-particle field behind every section, high-contrast crimson text token, and zero neon glow or spiderweb lines. */
 @import "tailwindcss";
 
 :root {
-  --color-paper: oklch(13.5% 0.012 235);
-  --color-paper-2: oklch(17% 0.014 235);
-  --color-paper-3: oklch(21% 0.016 235);
-  --color-ink: oklch(95% 0.006 230);
-  --color-ink-2: oklch(82% 0.012 230);
-  --color-muted: oklch(66% 0.016 230);
-  --color-rule: oklch(27% 0.014 235);
-  --color-rule-2: oklch(36% 0.016 235);
-  --color-accent: oklch(89% 0.19 126);
-  --color-accent-hi: oklch(93% 0.17 126);
-  --color-accent-ink: oklch(19% 0.04 126);
-  --color-accent-edge: oklch(54% 0.12 126);
-  --color-accent-wash: oklch(20% 0.035 126);
-  --color-focus: oklch(89% 0.19 126);
-  --color-danger: oklch(74% 0.15 24);
-  --color-danger-edge: oklch(42% 0.11 24);
-  --color-danger-wash: oklch(18% 0.03 24);
-  --color-brand-red: oklch(56% 0.21 26);
-  --color-brand-ink: oklch(98% 0.005 80);
-  --point-lo: oklch(42% 0.04 245);
-  --point-mid: oklch(70% 0.04 232);
-  --point-hi: oklch(96% 0.02 215);
-  --color-slot: oklch(21% 0.016 235);
+  --color-paper: oklch(12.2% 0.011 18);
+  --color-paper-2: oklch(16% 0.013 18);
+  --color-paper-3: oklch(20.5% 0.016 18);
+  --color-paper-veil: oklch(12.2% 0.011 18 / 0.82);
+  --color-paper-stage: oklch(14% 0.012 18 / 0.72);
+  --color-ink: oklch(95.5% 0.007 40);
+  --color-ink-2: oklch(82% 0.012 32);
+  --color-muted: oklch(65% 0.016 26);
+  --color-rule: oklch(25.5% 0.016 20);
+  --color-rule-2: oklch(35% 0.022 22);
+  --color-crimson: oklch(56.5% 0.215 25);
+  --color-crimson-hi: oklch(62.5% 0.22 25);
+  --color-accent: oklch(72.5% 0.165 25);
+  --color-accent-hi: oklch(80% 0.15 25);
+  --color-accent-ink: oklch(98.5% 0.004 50);
+  --color-accent-edge: oklch(48% 0.16 25);
+  --color-accent-wash: oklch(19% 0.052 24);
+  --color-focus: oklch(72.5% 0.18 25);
+  --color-danger: oklch(74% 0.155 28);
+  --color-danger-edge: oklch(44% 0.125 26);
+  --color-danger-wash: oklch(18% 0.04 24);
+  --color-brand-red: oklch(56% 0.215 26);
+  --color-brand-ink: oklch(98.5% 0.004 50);
+  --point-lo: oklch(44% 0.048 22);
+  --point-mid: oklch(60% 0.115 24);
+  --point-hi: oklch(91% 0.035 30);
+  --point-signal: oklch(66% 0.22 25);
+  --color-slot: oklch(20.5% 0.016 18);
   --font-display: "Geologica", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Geologica", ui-sans-serif, system-ui, sans-serif;
   --radius-card: 4px;
@@ -88,7 +93,7 @@
   }
 
   ::selection {
-    background-color: var(--color-accent);
+    background-color: var(--color-crimson);
     color: var(--color-accent-ink);
   }
 
@@ -125,9 +130,9 @@
   background: var(--color-rule-2);
 }
 
-/* Vantage Top Navigation Bar (locked 0px shift) */
+/* Translucent Top Navigation Bar (locked 0px shift, reveals interactive field beneath) */
 .v-topbar {
-  background-color: var(--color-paper);
+  background-color: var(--color-paper-veil);
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
@@ -173,13 +178,13 @@
   right: 1.05rem;
   bottom: 0;
   height: 2px;
-  background-color: var(--color-accent);
+  background-color: var(--color-crimson);
 }
 
-/* Vantage Corner-Tick Measurement Frame */
+/* Vantage Corner-Tick Measurement Frame (translucent stage over live background) */
 .v-ticks {
   position: relative;
-  background-color: var(--color-paper);
+  background-color: var(--color-paper-stage);
 }
 
 .v-ticks-quiet {
@@ -209,7 +214,7 @@
 }
 
 .v-ticks-active::before {
-  border-color: var(--color-accent);
+  border-color: var(--color-crimson);
 }
 
 /* Tabular Figures and Units (never monospace) */
@@ -234,7 +239,7 @@
   margin-left: 0.25em;
 }
 
-/* Vantage Controls: ONE Filled Lime Pill CTA + Hairline Secondary Pill */
+/* Vantage Controls: ONE Filled Crimson Pill CTA + Hairline Secondary Pill */
 .v-btn {
   display: inline-flex;
   align-items: center;
@@ -244,7 +249,7 @@
   padding: 0 1.4rem;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-accent);
+  background-color: var(--color-crimson);
   color: var(--color-accent-ink);
   font-family: var(--font-body);
   font-size: 0.875rem;
@@ -256,11 +261,11 @@
 }
 
 .v-btn:hover:not(:disabled) {
-  background-color: var(--color-accent-hi);
+  background-color: var(--color-crimson-hi);
 }
 
 .v-btn:active:not(:disabled) {
-  background-color: var(--color-accent);
+  background-color: var(--color-crimson);
 }
 
 .v-btn:disabled {
@@ -278,7 +283,7 @@
   padding: 0 1.25rem;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: transparent;
+  background-color: var(--color-paper-stage);
   color: var(--color-ink);
   box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2);
   font-family: var(--font-body);
@@ -315,7 +320,7 @@
   padding: 0 1.25rem;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: transparent;
+  background-color: var(--color-paper-stage);
   color: var(--color-danger);
   box-shadow: inset 0 0 0 var(--rule-hair) var(--color-danger-edge);
   font-family: var(--font-body);
@@ -352,7 +357,7 @@
   padding: 0 0.95rem;
   border: 0;
   border-radius: var(--radius-pill);
-  background-color: transparent;
+  background-color: var(--color-paper-stage);
   color: var(--color-ink-2);
   box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
   font-family: var(--font-body);
@@ -396,7 +401,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Vantage Pill Toggle Switch (white/steel off, lime on) */
+/* Vantage Pill Toggle Switch (warm alabaster off, Leica crimson on) */
 .v-switch {
   appearance: none;
   position: relative;
@@ -425,8 +430,8 @@
 }
 
 .v-switch:checked {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
+  background-color: var(--color-crimson);
+  border-color: var(--color-crimson);
 }
 
 .v-switch:checked::after {
@@ -444,7 +449,7 @@
   background-color: var(--color-muted);
 }
 
-/* Inputs and Selects (hairline well, lime caret) */
+/* Inputs and Selects (hairline well, crimson caret) */
 .v-field {
   width: 100%;
   min-height: 40px;
@@ -466,7 +471,7 @@
 
 .v-field:focus {
   outline: none;
-  border-color: var(--color-accent);
+  border-color: var(--color-crimson);
 }
 
 .v-field::placeholder {
@@ -488,7 +493,7 @@
   width: 14px;
   height: 14px;
   border-radius: var(--radius-pill);
-  background: var(--color-accent);
+  background: var(--color-crimson);
   border: 2px solid var(--color-paper);
   cursor: pointer;
   transition: transform var(--dur-short) var(--ease-out);
@@ -521,7 +526,7 @@
   height: 100%;
   width: 100%;
   transform-origin: left center;
-  background-color: var(--color-accent);
+  background-color: var(--color-crimson);
   transition: transform 280ms var(--ease-out);
 }
 

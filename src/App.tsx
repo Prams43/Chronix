@@ -15,6 +15,7 @@ import { AutoClipView } from "./components/AutoClipView";
 import { ClipsView } from "./components/ClipsView";
 import { VideoAudioView } from "./components/VideoAudioView";
 import { GameShortcutView } from "./components/GameShortcutView";
+import { InteractiveFieldBg } from "./components/InteractiveFieldBg";
 
 export type AppSection = "home" | "autoclip" | "clips" | "media" | "games";
 
@@ -315,9 +316,12 @@ export function App() {
   const isClipsFixedViewport = section === "clips";
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-paper text-ink">
+    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-paper text-ink">
+      {/* Global Interactive Spatial Micro-Particle Field (behind all sections) */}
+      <InteractiveFieldBg />
+
       {/* Locked Full-Bleed Top Bar (outside scroll container for 0px nav shift) */}
-      <header className="v-topbar flex h-14 shrink-0 items-stretch justify-between px-6">
+      <header className="v-topbar relative z-10 flex h-14 shrink-0 items-stretch justify-between px-6">
         <div className="flex items-stretch gap-4">
           {/* Chronix Red C + Star Mark */}
           <button
@@ -445,8 +449,8 @@ export function App() {
       <main
         className={
           isClipsFixedViewport
-            ? "flex min-h-0 flex-1 flex-col overflow-hidden"
-            : "v-scroll flex min-h-0 flex-1 flex-col overflow-y-auto"
+            ? "relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden"
+            : "v-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto"
         }
       >
         {settings && section === "home" && (
