@@ -463,6 +463,139 @@ fn push_interleaved_resampled(
     }
 }
 
+/// Play a clean, modern two-tone notification chime directly via Native Windows WASAPI Render.
+///
+/// Unlike `kernel32::Beep()`, this outputs through Chronix's own audio stream on the active
+/// default playback device (headset, USB DAC, Bluetooth, NVIDIA Broadcast, speakers), works even
+/// when Windows "System Sounds" is muted, and works in 0-MB Gaming Mode (System Tray).
+pub fn play_chime_wasapi(success: bool) -> Result<(), String> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+
+        let enumerator =
+            CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                .map_err(|e| format!("MMDeviceEnumerator failed: {e}"))?;
+        let device = enumerator
+            .GetDefaultAudioEndpoint(eRender, eConsole)
+            .map_err(|e| format!("GetDefaultAudioEndpoint failed: {e}"))?;
+        let client = device
+            .Activate::<IAudioClient>(CLSCTX_ALL, None)
+            .map_err(|e| format!("Activate IAudioClient failed: {e}"))?;
+        let mix_fmt_ptr = client
+            .GetMixFormat()
+            .map_err(|e| format!("GetMixFormat failed: {e}"))?;
+        let fmt_info = parse_wave_format(mix_fmt_ptr);
+
+        // Request a 350ms shared-mode render buffer so the entire chime fits in one zero-glitch write
+        let init_res = client.Initialize(
+            AUDCLNT_SHAREMODE_SHARED,
+            0,
+            3_500_000,
+            0,
+            mix_fmt_ptr,
+            None,
+        );
+        CoTaskMemFree(Some(mix_fmt_ptr as *const _));
+        init_res.map_err(|e| format!("WASAPI chime Initialize failed: {e}"))?;
+
+        let buf_frames = client
+            .GetBufferSize()
+            .map_err(|e| format!("GetBufferSize failed: {e}"))? as usize;
+        let render = client
+            .GetService::<IAudioRenderClient>()
+            .map_err(|e| format!("GetService IAudioRenderClient failed: {e}"))?;
+
+        let sr = fmt_info.sample_rate as f32;
+        let total_sec = if success { 0.24_f32 } else { 0.26_f32 };
+        let total_frames = ((sr * total_sec) as usize).min(buf_frames);
+        if total_frames == 0 {
+            return Ok(());
+        }
+
+        // Synthesize crisp glass-marimba chime (no harsh square-wave clicks!)
+        let mut mono = vec![0.0_f32; total_frames];
+        if success {
+            // Note 1: A5 (880 Hz) at 0..105ms, Note 2: D6 (1174.66 Hz) at 75..235ms
+            synth_tone(&mut mono, sr, 0.0, 0.11, 880.0, 0.30);
+            synth_tone(&mut mono, sr, 0.075, 0.16, 1174.66, 0.34);
+        } else {
+            // Gentle low error cue: E4 (329.63 Hz) -> C4 (261.63 Hz)
+            synth_tone(&mut mono, sr, 0.0, 0.11, 329.63, 0.30);
+            synth_tone(&mut mono, sr, 0.11, 0.14, 261.63, 0.30);
+        }
+
+        let ptr = render
+            .GetBuffer(total_frames as u32)
+            .map_err(|e| format!("Render GetBuffer failed: {e}"))?;
+
+        let ch = fmt_info.channels;
+        match fmt_info.kind {
+            WasapiSampleKind::Float32 => {
+                let out = std::slice::from_raw_parts_mut(ptr as *mut f32, total_frames * ch);
+                for (i, &val) in mono.iter().enumerate() {
+                    let v = val.clamp(-0.95, 0.95);
+                    for c in 0..ch {
+                        out[i * ch + c] = v;
+                    }
+                }
+            }
+            WasapiSampleKind::Int16 => {
+                let out = std::slice::from_raw_parts_mut(ptr as *mut i16, total_frames * ch);
+                for (i, &val) in mono.iter().enumerate() {
+                    let v = (val.clamp(-0.95, 0.95) * 32767.0) as i16;
+                    for c in 0..ch {
+                        out[i * ch + c] = v;
+                    }
+                }
+            }
+            WasapiSampleKind::Int32 => {
+                let out = std::slice::from_raw_parts_mut(ptr as *mut i32, total_frames * ch);
+                for (i, &val) in mono.iter().enumerate() {
+                    let v = (val.clamp(-0.95, 0.95) * 2147483647.0) as i32;
+                    for c in 0..ch {
+                        out[i * ch + c] = v;
+                    }
+                }
+            }
+        }
+
+        render
+            .ReleaseBuffer(total_frames as u32, 0)
+            .map_err(|e| format!("Render ReleaseBuffer failed: {e}"))?;
+        client
+            .Start()
+            .map_err(|e| format!("Render Start failed: {e}"))?;
+
+        // Wait cleanly until the chime finishes playing out of the audio endpoint
+        let wait_ms = ((total_frames as f64 / fmt_info.sample_rate as f64) * 1000.0) as u64 + 65;
+        thread::sleep(Duration::from_millis(wait_ms));
+        let _ = client.Stop();
+        Ok(())
+    }
+}
+
+fn synth_tone(buf: &mut [f32], sample_rate: f32, start_sec: f32, dur_sec: f32, freq_hz: f32, gain: f32) {
+    let start_i = (start_sec * sample_rate) as usize;
+    let len = (dur_sec * sample_rate) as usize;
+    let two_pi = std::f32::consts::TAU;
+    let attack_samples = (0.006 * sample_rate).max(1.0);
+
+    for k in 0..len {
+        let idx = start_i + k;
+        if idx >= buf.len() {
+            break;
+        }
+        let t = k as f32 / sample_rate;
+        let norm = k as f32 / (len.max(1) as f32);
+        let attack = (k as f32 / attack_samples).min(1.0);
+        let decay = (-4.2 * norm).exp();
+        let fade_out = if norm > 0.88 { (1.0 - norm) / 0.12 } else { 1.0 };
+        // Fundamental + subtle 2nd harmonic so it reads clearly on laptop speakers and headsets alike
+        let wave = (two_pi * freq_hz * t).sin() + 0.18 * (two_pi * freq_hz * 2.0 * t).sin();
+        buf[idx] += wave * gain * attack * decay * fade_out;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,5 +630,11 @@ mod tests {
         println!("NATIVE WASAPI MAX PCM AMPLITUDE: {max_amp}");
         assert!(max_amp > 500, "Expected non-silent WASAPI loopback capture");
         cap.stop();
+    }
+
+    #[test]
+    #[ignore]
+    fn live_wasapi_chime_test() {
+        play_chime_wasapi(true).expect("WASAPI save chime should play cleanly");
     }
 }

@@ -32,20 +32,25 @@ pub struct AppState {
     pub should_exit: Arc<AtomicBool>,
 }
 
-/// Subtle, non-intrusive double chime when a replay is saved (works even when UI is closed in tray).
+/// Subtle, clean two-tone WASAPI chime when a replay is saved (works on all headsets/speakers
+/// even when Windows System Sounds is muted and when UI is closed in System Tray).
 fn play_save_chime(success: bool) {
     #[cfg(target_os = "windows")]
     {
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn Beep(dw_freq: u32, dw_duration: u32) -> i32;
-        }
-        thread::spawn(move || unsafe {
-            if success {
-                Beep(880, 70);
-                Beep(1175, 95);
-            } else {
-                Beep(320, 140);
+        thread::spawn(move || {
+            if audio::play_chime_wasapi(success).is_err() {
+                #[link(name = "kernel32")]
+                extern "system" {
+                    fn Beep(dw_freq: u32, dw_duration: u32) -> i32;
+                }
+                unsafe {
+                    if success {
+                        Beep(880, 70);
+                        Beep(1175, 95);
+                    } else {
+                        Beep(320, 140);
+                    }
+                }
             }
         });
     }
