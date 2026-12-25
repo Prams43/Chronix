@@ -105,17 +105,20 @@ export const GameShortcutView: React.FC<Props> = ({
     if (!recordingKey) return;
 
     onPauseHotkeyCapture(true);
+    let committing = false;
 
     const stopRecording = () => {
       setRecordingKey(false);
       setLivePreview("");
-      onPauseHotkeyCapture(false);
     };
 
     const commitHotkey = async (combo: string) => {
+      if (committing) return;
+      committing = true;
       setKeyError(null);
-      stopRecording();
+      // Save while the backend poller is STILL paused so holding the new key cannot trigger a save
       await onSave({ ...settings, saveHotkey: combo });
+      stopRecording();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {

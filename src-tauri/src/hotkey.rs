@@ -166,6 +166,8 @@ fn token_to_vk(raw: &str) -> Option<(i32, String)> {
 pub struct HotkeyManager {
     active: Arc<Mutex<Option<ParsedHotkey>>>,
     paused: Arc<AtomicBool>,
+    wait_for_release: Arc<AtomicBool>,
+    suppress_until: Arc<Mutex<Instant>>,
 }
 
 impl HotkeyManager {
@@ -174,17 +176,28 @@ impl HotkeyManager {
         Self {
             active: Arc::new(Mutex::new(parsed)),
             paused: Arc::new(AtomicBool::new(false)),
+            wait_for_release: Arc::new(AtomicBool::new(false)),
+            suppress_until: Arc::new(Mutex::new(Instant::now())),
         }
     }
 
     pub fn set_hotkey(&self, raw: &str) -> Result<String, String> {
         let parsed = parse_hotkey(raw)?;
         let canonical = parsed.canonical.clone();
+        // Arm release-wait & settle window BEFORE updating the active key so holding the
+        // newly recorded key/mouse button can never immediately trigger a clip save.
+        self.wait_for_release.store(true, Ordering::SeqCst);
+        *self.suppress_until.lock() = Instant::now() + Duration::from_millis(750);
         *self.active.lock() = Some(parsed);
         Ok(canonical)
     }
 
     pub fn set_paused(&self, paused: bool) {
+        if !paused {
+            // Require the physical key to be released + brief settle after leaving keybind recorder
+            self.wait_for_release.store(true, Ordering::SeqCst);
+            *self.suppress_until.lock() = Instant::now() + Duration::from_millis(750);
+        }
         self.paused.store(paused, Ordering::SeqCst);
     }
 
@@ -194,6 +207,8 @@ impl HotkeyManager {
     {
         let active = self.active.clone();
         let paused = self.paused.clone();
+        let wait_for_release = self.wait_for_release.clone();
+        let suppress_until = self.suppress_until.clone();
         let cb = Arc::new(on_trigger);
 
         thread::spawn(move || {
@@ -203,8 +218,8 @@ impl HotkeyManager {
             loop {
                 thread::sleep(Duration::from_millis(30));
 
-                if paused.load(Ordering::Relaxed) {
-                    was_down = false;
+                if paused.load(Ordering::SeqCst) {
+                    was_down = true;
                     continue;
                 }
 
@@ -215,6 +230,24 @@ impl HotkeyManager {
                 };
 
                 let is_down = check_pressed(&hk);
+
+                // After rebinding or unpausing, wait until the user completely releases the key
+                if wait_for_release.load(Ordering::SeqCst) {
+                    if !is_down {
+                        wait_for_release.store(false, Ordering::SeqCst);
+                        was_down = false;
+                    } else {
+                        was_down = true;
+                    }
+                    continue;
+                }
+
+                // Short grace window right after rebinding prevents accidental double-fire
+                if Instant::now() < *suppress_until.lock() {
+                    was_down = is_down;
+                    continue;
+                }
+
                 if is_down && !was_down && last_fired.elapsed() >= Duration::from_millis(450) {
                     last_fired = Instant::now();
                     let cb_clone = cb.clone();
@@ -287,5 +320,19 @@ mod tests {
         let hk5 = parse_hotkey("Alt+`").unwrap();
         assert!(hk5.alt && hk5.main_vk == 0xC0);
         assert_eq!(hk5.canonical, "Alt+`");
+    }
+
+    #[test]
+    fn rebinding_and_unpausing_arm_release_wait_guard() {
+        let mgr = HotkeyManager::new("Alt+F8");
+        assert!(!mgr.wait_for_release.load(Ordering::SeqCst));
+
+        mgr.set_hotkey("F10").unwrap();
+        assert!(mgr.wait_for_release.load(Ordering::SeqCst));
+
+        mgr.wait_for_release.store(false, Ordering::SeqCst);
+        mgr.set_paused(true);
+        mgr.set_paused(false);
+        assert!(mgr.wait_for_release.load(Ordering::SeqCst));
     }
 }
