@@ -1,7 +1,17 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { OverlayWindowApp } from "./components/OverlayWindowApp";
 import "./index.css";
+
+const isOverlayWindow =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("window") === "overlay";
+
+if (isOverlayWindow) {
+  document.documentElement.classList.add("overlay-mode");
+  document.body.classList.add("overlay-mode");
+}
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -19,10 +29,10 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="deck-stage flex h-dvh w-full flex-col items-center justify-center p-8 text-ink">
-          <div className="deck-well w-full max-w-2xl border border-hair-strong p-6">
+        <div className="flex h-dvh w-full items-center justify-center bg-paper p-8 text-ink">
+          <div className="c-panel w-full max-w-2xl p-6">
             <h1 className="text-lg font-semibold text-danger">Interface error occurred</h1>
-            <pre className="mt-4 overflow-auto border-t border-hair pt-4 font-mono text-xs text-slate">
+            <pre className="mt-4 overflow-auto border-t border-rule pt-4 text-xs text-ink-2">
               {this.state.error.stack || this.state.error.message}
             </pre>
           </div>
@@ -35,8 +45,6 @@ class ErrorBoundary extends React.Component<
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
+    <ErrorBoundary>{isOverlayWindow ? <OverlayWindowApp /> : <App />}</ErrorBoundary>
   </React.StrictMode>
 );

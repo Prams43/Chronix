@@ -44,6 +44,30 @@ fn default_post_kill_sec() -> u64 {
     3
 }
 
+fn default_overlay_style() -> String {
+    "slant-wire".to_string()
+}
+
+fn default_overlay_scale() -> f32 {
+    1.0
+}
+
+fn default_overlay_opacity() -> f32 {
+    0.92
+}
+
+fn default_overlay_position() -> String {
+    "bottom-left".to_string()
+}
+
+fn default_overlay_x() -> i32 {
+    28
+}
+
+fn default_overlay_y() -> i32 {
+    520
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -102,6 +126,42 @@ pub struct AppSettings {
     pub minimize_to_tray_on_close: bool,
     /// List of games monitored for auto-start.
     pub watched_games: Vec<WatchedGame>,
+    /// Show live transparent always-on-top keyboard & mouse input overlay.
+    #[serde(default)]
+    pub overlay_enabled: bool,
+    /// Visual style of the input overlay (5 built-in styles).
+    #[serde(default = "default_overlay_style")]
+    pub overlay_style: String,
+    /// Scale multiplier (0.5 ..= 1.6).
+    #[serde(default = "default_overlay_scale")]
+    pub overlay_scale: f32,
+    /// Overall overlay opacity (0.35 ..= 1.0).
+    #[serde(default = "default_overlay_opacity")]
+    pub overlay_opacity: f32,
+    /// Show keyboard section on the overlay.
+    #[serde(default = "default_true")]
+    pub overlay_show_keyboard: bool,
+    /// Show mouse silhouette + buttons on the overlay.
+    #[serde(default = "default_true")]
+    pub overlay_show_mouse: bool,
+    /// Show live mouse movement direction indicator / radar on the mouse.
+    #[serde(default = "default_true")]
+    pub overlay_show_mouse_radar: bool,
+    /// Use compact WASD-focused key layout instead of full FPS key cluster.
+    #[serde(default)]
+    pub overlay_compact_keys: bool,
+    /// Anchor preset ("bottom-left", "bottom-right", "top-left", "top-right", "bottom-center", "custom").
+    #[serde(default = "default_overlay_position")]
+    pub overlay_position: String,
+    /// Custom screen X coordinate when unlocked & dragged.
+    #[serde(default = "default_overlay_x")]
+    pub overlay_x: i32,
+    /// Custom screen Y coordinate when unlocked & dragged.
+    #[serde(default = "default_overlay_y")]
+    pub overlay_y: i32,
+    /// Click-through lock: true passes clicks straight to the game, false allows dragging.
+    #[serde(default = "default_true")]
+    pub overlay_locked: bool,
 }
 
 impl Default for AppSettings {
@@ -160,6 +220,18 @@ impl Default for AppSettings {
                     enabled: true,
                 },
             ],
+            overlay_enabled: false,
+            overlay_style: default_overlay_style(),
+            overlay_scale: default_overlay_scale(),
+            overlay_opacity: default_overlay_opacity(),
+            overlay_show_keyboard: true,
+            overlay_show_mouse: true,
+            overlay_show_mouse_radar: true,
+            overlay_compact_keys: false,
+            overlay_position: default_overlay_position(),
+            overlay_x: default_overlay_x(),
+            overlay_y: default_overlay_y(),
+            overlay_locked: true,
         }
     }
 }
@@ -211,6 +283,32 @@ impl AppSettings {
         self.auto_clip_post_seconds = self.auto_clip_post_seconds.clamp(2, 15);
         if self.save_hotkey.trim().is_empty() {
             self.save_hotkey = "Alt+F8".to_string();
+        }
+        self.overlay_scale = self.overlay_scale.clamp(0.5, 1.6);
+        self.overlay_opacity = self.overlay_opacity.clamp(0.35, 1.0);
+        const VALID_STYLES: &[&str] = &[
+            "slant-wire",
+            "tactile-3d",
+            "chronix-crimson",
+            "minimal-ghost",
+            "arcade-contrast",
+        ];
+        if !VALID_STYLES.contains(&self.overlay_style.as_str()) {
+            self.overlay_style = default_overlay_style();
+        }
+        const VALID_POSITIONS: &[&str] = &[
+            "bottom-left",
+            "bottom-right",
+            "top-left",
+            "top-right",
+            "bottom-center",
+            "custom",
+        ];
+        if !VALID_POSITIONS.contains(&self.overlay_position.as_str()) {
+            self.overlay_position = default_overlay_position();
+        }
+        if !self.overlay_show_keyboard && !self.overlay_show_mouse {
+            self.overlay_show_keyboard = true;
         }
     }
 

@@ -1,10 +1,33 @@
 export type EncoderPreference = "auto" | "nvenc" | "qsv" | "amf" | "cpu";
 export type VideoCodec = "h264" | "hevc";
 
+export type OverlayStyleId =
+  | "slant-wire"
+  | "tactile-3d"
+  | "chronix-crimson"
+  | "minimal-ghost"
+  | "arcade-contrast";
+
+export type OverlayPositionId =
+  | "bottom-left"
+  | "bottom-right"
+  | "top-left"
+  | "top-right"
+  | "bottom-center"
+  | "custom";
+
 export interface WatchedGame {
   name: string;
   processName: string;
   enabled: boolean;
+}
+
+export interface InputOverlayState {
+  keysMask: number;
+  mouseMask: number;
+  mouseX: number;
+  mouseY: number;
+  scroll: number;
 }
 
 export interface AppSettings {
@@ -31,6 +54,18 @@ export interface AppSettings {
   autoRecordGames: boolean;
   minimizeToTrayOnClose: boolean;
   watchedGames: WatchedGame[];
+  overlayEnabled: boolean;
+  overlayStyle: OverlayStyleId;
+  overlayScale: number;
+  overlayOpacity: number;
+  overlayShowKeyboard: boolean;
+  overlayShowMouse: boolean;
+  overlayShowMouseRadar: boolean;
+  overlayCompactKeys: boolean;
+  overlayPosition: OverlayPositionId;
+  overlayX: number;
+  overlayY: number;
+  overlayLocked: boolean;
 }
 
 export interface RingBufferStats {
@@ -78,6 +113,14 @@ export interface ClipItem {
   modifiedEpochMs: number;
   durationSeconds: number;
 }
+
+export const EMPTY_INPUT_STATE: InputOverlayState = {
+  keysMask: 0,
+  mouseMask: 0,
+  mouseX: 0,
+  mouseY: 0,
+  scroll: 0,
+};
 
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";

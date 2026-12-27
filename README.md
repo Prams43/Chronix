@@ -5,7 +5,7 @@
 <h1 align="center">Chronix</h1>
 
 <p align="center">
-  <strong>Ultra-lightweight, 100% native Rust instant replay &amp; VALORANT auto-clipper for Windows.</strong><br />
+  <strong>Ultra-lightweight, 100% native Rust instant replay, live input overlay &amp; VALORANT auto-clipper for Windows.</strong><br />
   No ads. No watermarks. No accounts. No Electron bloat. Free &amp; Open Source (MIT).
 </p>
 
@@ -16,19 +16,17 @@
   <a href="https://github.com/Prams43/Chronix/releases">
     <img src="https://img.shields.io/github/downloads/Prams43/Chronix/total?style=flat-square&color=1f252c&label=Downloads" alt="Total Downloads" />
   </a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0f151b?style=flat-square" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Engine-100%25%20Native%20Rust-0f151b?style=flat-square" alt="100% Native Rust" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-16181d?style=flat-square" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Engine-100%25%20Native%20Rust-16181d?style=flat-square" alt="100% Native Rust" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-0f151b?style=flat-square" alt="MIT License" />
+    <img src="https://img.shields.io/badge/License-MIT-16181d?style=flat-square" alt="MIT License" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix-0.1.1-Setup.exe"><strong>Download Installer (3.34 MB)</strong></a>
+  <a href="https://github.com/Prams43/Chronix/releases/latest"><strong>Download Latest Release (v0.2.0)</strong></a>
   &nbsp;|&nbsp;
-  <a href="https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix.exe"><strong>Download Portable (12.12 MB)</strong></a>
-  &nbsp;|&nbsp;
-  <a href="https://github.com/Prams43/Chronix/releases/tag/v0.1.1">Release Notes (v0.1.1)</a>
+  <a href="https://github.com/Prams43/Chronix/releases">All Releases</a>
 </p>
 
 <p align="center">
@@ -39,43 +37,47 @@
 
 ## Download &amp; Install
 
-Grab the latest Windows 10/11 (64-bit) build from [**Chronix v0.1.1**](https://github.com/Prams43/Chronix/releases/tag/v0.1.1):
+Grab the latest Windows 10/11 (64-bit) build from [**GitHub Releases**](https://github.com/Prams43/Chronix/releases/latest):
 
-| Package | Size | Direct Download | Best For |
-| --- | --- | --- | --- |
-| **Windows Installer** | 3.34 MB | [`Chronix-0.1.1-Setup.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix-0.1.1-Setup.exe) | Recommended: adds Start Menu shortcut, Desktop shortcut, Uninstaller, and auto-closes older versions on upgrade |
-| **Portable Executable** | 12.12 MB | [`Chronix.exe`](https://github.com/Prams43/Chronix/releases/download/v0.1.1/Chronix.exe) | Zero installation: double-click and run anywhere |
+| Package | Best For |
+| --- | --- |
+| **Windows Installer (`Chronix-0.2.0-Setup.exe`)** | Recommended: adds Start Menu shortcut, Desktop shortcut, Uninstaller, and auto-closes older versions on upgrade |
+| **Portable Executable (`Chronix.exe`)** | Zero installation: double-click and run anywhere |
 
 > **Note on Windows SmartScreen:** Because this open-source binary is not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info**, then **Run anyway** (or build directly from source below).
 
 ### Quick Start
 
 1. Open **Chronix** and choose your lookback duration (`30 s` to `5 min`, default `3 min`).
-2. Go to **Games &amp; Hotkeys** to record any custom keybind (keyboard combo or side mouse button like `Mouse4` / `Mouse5`) and add any game executable (such as `VALORANT-Win64-Shipping.exe` or `PointBlank.exe`).
-3. Click **Gaming Mode** (or close the window) to minimize Chronix to the Windows System Tray with **0 MB UI RAM**.
-4. Launch your game. Recording starts automatically in RAM. Press your custom hotkey anytime to save the last 3 minutes, or let **Auto-Clip** stitch your VALORANT kills into a single match highlight reel automatically.
+2. Optional: open **Overlay** to turn on the live keyboard &amp; mouse input overlay, pick one of 5 styles, and set size, opacity, and screen position.
+3. Go to **Games &amp; Hotkeys** to record any custom keybind (keyboard combo or side mouse button like `Mouse4` / `Mouse5`) and add any game executable (such as `VALORANT-Win64-Shipping.exe` or `PointBlank.exe`).
+4. Click **Gaming Mode** (or close the window) to minimize Chronix to the Windows System Tray with **0 MB UI RAM**.
+5. Launch your game. Recording starts automatically in RAM. Press your custom hotkey anytime to save the last 3 minutes, or let **Auto-Clip** stitch your VALORANT kills into a single match highlight reel automatically.
 
 ---
 
 ## Why Chronix?
 
-Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-heavy FFmpeg capture loops. **Chronix** uses a 100% native Windows Rust capture pipeline (DXGI + D3D11 + Media Foundation + WASAPI + pure-Rust MP4 muxer) paired with a zero-RAM-UI Tauri v2 frontend.
+Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-heavy FFmpeg capture loops. **Chronix** uses a 100% native Windows Rust capture pipeline (DXGI + D3D11 + Media Foundation + WASAPI + Raw Input + pure-Rust MP4 muxer) paired with a zero-RAM-UI Tauri v2 frontend.
 
 | Measured Footprint (1080p 60 fps, 12 Mbps, RTX 3060 / Iris Xe) | Chronix (Gaming Mode) |
 | --- | --- |
 | **CPU Usage** | ~0.2% |
 | **SSD / Disk Writes while Playing** | 0 MB/s (RAM Ring Buffer) |
 | **UI RAM when Closed to Tray** | 0 MB (WebView2 destroyed completely) |
-| **Installer / Portable Binary Size** | 3.34 MB Installer / 12.12 MB Portable |
-| **Anti-Cheat Compatibility** | 100% Vanguard-Safe (DXGI + passive read-only pixel &amp; log detection) |
+| **Anti-Cheat Compatibility** | 100% Vanguard-Safe (DXGI + Raw Input + passive read-only pixel &amp; log detection) |
 
 ## Features
 
+- **Live Keyboard &amp; Mouse Input Overlay (5 Built-In Styles):**
+  - Shows pressed FPS keys, mouse clicks (`LMB`, `RMB`, `MMB`, `Mouse4`, `Mouse5`), scroll wheel direction, and a **live mouse movement direction radar** powered by native Windows Raw Input (`RIDEV_INPUTSINK`) so it tracks flicks even inside cursor-locked FPS games.
+  - **5 Distinct Styles:** `Slant Wire`, `Tactile 3D`, `Chronix Crimson`, `Minimal Ghost`, and `Arcade Contrast`.
+  - Customize **size (`50%` to `160%`)**, **opacity (`35%` to `100%`)**, **screen anchor or unlocked drag position**, click-through lock, full FPS vs compact WASD keys, and keyboard/mouse/radar toggles.
 - **RAM Ring Buffer (15 s to 10 min lookback):** Continuously buffers encoded H.264/HEVC video and AAC audio in RAM with **zero disk writes** until you save.
 - **Universal Custom Keybind Recorder &amp; Conflict-Free Hotkey Engine:**
   - Record any custom keyboard shortcut (`Ctrl/Alt/Shift/Win` + `A-Z`, `0-9`, `F1-F24`, `Numpad`, punctuation, navigation) or side mouse buttons (`Mouse4`, `Mouse5`, `MiddleMouse`).
   - Passive native Win32 key polling eliminates `already registered` conflicts and works reliably inside Administrator fullscreen games like **Point Blank** and **VALORANT**.
-- **Single-Instance Guard:** Launching `Chronix.exe` while Chronix is already minimized in the System Tray wakes and focuses the existing window instead of spawning a duplicate process.
+- **Single-Instance Guard &amp; Native WASAPI Save Chime:** Re-launching `Chronix.exe` wakes the existing tray window instead of duplicating processes, and every saved replay plays a crisp native WASAPI two-tone chime even when Windows System Sounds is muted.
 - **100% Native Windows Capture Pipeline:**
   - **DXGI Desktop Duplication + D3D11 VideoProcessor** for zero-copy GPU BGRA-to-NV12 conversion.
   - **Stretched Resolution Support:** Automatically scales 4:3 / 5:4 stretched gameplay (e.g., `1440x1080`, `1280x960`) to full 16:9 with zero black bars.
@@ -89,6 +91,8 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 
 <details>
 <summary>More screenshots</summary>
+
+![Chronix Live Input Overlay](assets/chronix-overlay.png)
 
 ![Chronix VALORANT Auto-Clip](assets/chronix-autoclip.png)
 
@@ -109,6 +113,8 @@ Native WASAPI Audio (Game + Mic) --> Media Foundation AAC-LC Encoder --> RAM Rin
                    Passive Win32 Keybind / Auto-Clip / Match-End Trigger ---------+
                                                                                   v
                                                                    Pure-Rust MP4 Writer (.mp4)
+
+Windows Raw Input (RIDEV_INPUTSINK) + 60 Hz Key State --> Transparent Always-on-Top Overlay
 ```
 
 ## Build from Source

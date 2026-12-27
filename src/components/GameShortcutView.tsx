@@ -116,7 +116,6 @@ export const GameShortcutView: React.FC<Props> = ({
       if (committing) return;
       committing = true;
       setKeyError(null);
-      // Save while the backend poller is STILL paused so holding the new key cannot trigger a save
       await onSave({ ...settings, saveHotkey: combo });
       stopRecording();
     };
@@ -155,7 +154,6 @@ export const GameShortcutView: React.FC<Props> = ({
     };
 
     const handleMouseDown = (e: MouseEvent) => {
-      // Allow side mouse buttons (Mouse4/Mouse5) and Middle click as custom hotkeys
       let mouseToken: string | null = null;
       if (e.button === 1) mouseToken = "MiddleMouse";
       if (e.button === 3) mouseToken = "Mouse4";
@@ -211,86 +209,80 @@ export const GameShortcutView: React.FC<Props> = ({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-7 px-8 py-6">
-      {/* Header Band */}
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-rule pb-5">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-5 px-7 py-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl text-ink">Games &amp; Hotkeys</h1>
-          <p className="mt-2 max-w-[58ch] text-sm text-ink-2">
-            Bind any keyboard combination or side mouse button to save replays. Every change saves immediately.
+          <h1 className="text-2xl text-ink">Games &amp; Hotkeys</h1>
+          <p className="mt-0.5 text-sm text-ink-2">
+            Bind any keyboard shortcut or side mouse button to save replays. Changes save immediately.
           </p>
         </div>
-        <span className="text-xs text-muted">Changes apply immediately</span>
+        <span className="text-xs text-muted">Auto-saves on change</span>
       </div>
 
-      {/* Main Split: Custom Keybind Recorder & Tray on Left, Watched Games on Right */}
-      <div className="grid grid-cols-12 gap-10">
-        {/* Left 5 cols: Interactive Keybind Recorder & Quick Presets */}
-        <div className="col-span-12 flex flex-col gap-6 lg:col-span-5">
-          {/* Corner-Tick Interactive Keybind Recorder */}
-          <section aria-label="Custom save replay keybind">
-            <div className={`v-ticks p-6 ${recordingKey ? "v-ticks-active" : ""}`}>
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="text-xs text-muted">Save clip hotkey</span>
-                <span className={`text-xs ${recordingKey ? "text-accent" : "text-muted"}`}>
-                  {recordingKey ? "Listening..." : "Active"}
-                </span>
-              </div>
-
-              <div className="my-4">
-                <p className="v-stat text-4xl text-ink">
-                  {recordingKey
-                    ? livePreview || "Press any key"
-                    : settings.saveHotkey}
-                </p>
-                <p className="mt-2.5 text-xs text-muted">
-                  {recordingKey
-                    ? "Press a key, modifier combo, or Mouse4 / Mouse5. Press Esc to cancel."
-                    : "Works inside Administrator fullscreen games like Point Blank and VALORANT with zero conflicts."}
-                </p>
-              </div>
-
-              {keyError && (
-                <p role="alert" className="mb-4 text-xs text-danger">
-                  {keyError}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {recordingKey ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRecordingKey(false);
-                      setLivePreview("");
-                      setKeyError(null);
-                    }}
-                    className="v-btn-line"
-                  >
-                    <X className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                    <span>Cancel</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setKeyError(null);
-                      setLivePreview("");
-                      setRecordingKey(true);
-                    }}
-                    className="v-btn"
-                  >
-                    <Keyboard className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                    <span>Record keybind</span>
-                  </button>
-                )}
-              </div>
+      {/* Main 12-Col Split */}
+      <div className="grid grid-cols-12 gap-5">
+        {/* Left 5 cols: Keybind Recorder + Gaming Tray */}
+        <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
+          <section aria-label="Custom save replay keybind" className="c-panel p-5">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="text-xs font-medium text-muted">Save clip hotkey</span>
+              <span className={`text-xs font-medium ${recordingKey ? "text-accent" : "text-muted"}`}>
+                {recordingKey ? "Listening..." : "Active"}
+              </span>
             </div>
 
-            {/* Quick One-Click Presets */}
-            <div className="mt-4">
-              <p className="mb-2.5 text-xs text-muted">Quick presets</p>
-              <div className="flex flex-wrap gap-2">
+            <div className="c-panel-inset my-4 p-4">
+              <p className="c-num text-3xl font-bold text-ink">
+                {recordingKey ? livePreview || "Press any key" : settings.saveHotkey}
+              </p>
+              <p className="mt-1.5 text-xs text-muted">
+                {recordingKey
+                  ? "Press a key, combo, or Mouse4 / Mouse5. Press Esc to cancel."
+                  : "Works inside Administrator fullscreen games like Point Blank and VALORANT."}
+              </p>
+            </div>
+
+            {keyError && (
+              <p role="alert" className="mb-3 text-xs text-danger">
+                {keyError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {recordingKey ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecordingKey(false);
+                    setLivePreview("");
+                    setKeyError(null);
+                  }}
+                  className="c-btn-sec"
+                >
+                  <X className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Cancel</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKeyError(null);
+                    setLivePreview("");
+                    setRecordingKey(true);
+                  }}
+                  className="c-btn"
+                >
+                  <Keyboard className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Record keybind</span>
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 border-t border-rule pt-4">
+              <p className="mb-2 text-xs text-muted">Quick presets</p>
+              <div className="flex flex-wrap gap-1.5">
                 {HOTKEY_PRESETS.map((hk) => (
                   <button
                     key={hk}
@@ -301,7 +293,7 @@ export const GameShortcutView: React.FC<Props> = ({
                       setKeyError(null);
                       void onSave({ ...settings, saveHotkey: hk });
                     }}
-                    className="v-pill v-num"
+                    className="c-chip c-num"
                   >
                     {hk}
                   </button>
@@ -310,31 +302,27 @@ export const GameShortcutView: React.FC<Props> = ({
             </div>
           </section>
 
-          {/* Compact Gaming Mode (System Tray) */}
-          <section
-            aria-label="Gaming Mode in System Tray"
-            className="flex flex-col gap-3.5 border-t border-rule pt-4"
-          >
-            <div className="flex items-center justify-between gap-4">
+          <section aria-label="Gaming Mode in System Tray" className="c-panel flex flex-col gap-3.5 p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base text-ink">Gaming Mode (System Tray)</h2>
+                <h2 className="text-sm font-semibold text-ink">Gaming Mode (System Tray)</h2>
                 <p className="mt-0.5 text-xs text-muted">
-                  Closing the window unloads UI memory (0 MB) while recording stays live.
+                  Closes UI (0 MB UI memory) while recording stays live.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onHideToTray}
-                className="v-btn-line v-btn-sm shrink-0"
+                className="c-btn-sec c-btn-sm shrink-0"
               >
-                <Minimize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>Minimize</span>
               </button>
             </div>
 
             <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-rule pt-3.5">
               <div>
-                <span className="block text-sm font-normal text-ink">
+                <span className="block text-sm font-medium text-ink">
                   Minimize to System Tray on close
                 </span>
                 <span className="text-xs text-muted">
@@ -350,26 +338,26 @@ export const GameShortcutView: React.FC<Props> = ({
                     minimizeToTrayOnClose: e.target.checked,
                   })
                 }
-                className="v-switch"
+                className="c-switch"
               />
             </label>
           </section>
         </div>
 
-        {/* Right 7 cols: Watched Games Auto-Start Ledger */}
+        {/* Right 7 cols: Watched Games */}
         <section
           aria-label="Auto-start watched games"
-          className="col-span-12 flex flex-col lg:col-span-7"
+          className="c-panel col-span-12 flex flex-col p-5 lg:col-span-7"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-rule py-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
             <div>
-              <h2 className="text-base text-ink">Auto-start recording on game launch</h2>
-              <p className="mt-1 text-xs text-muted">
+              <h2 className="text-sm font-semibold text-ink">Auto-start recording on game launch</h2>
+              <p className="mt-0.5 text-xs text-muted">
                 Passively watches Windows process names with zero game injection.
               </p>
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-3 text-sm text-ink">
+            <label className="inline-flex cursor-pointer items-center gap-3 text-sm font-medium text-ink">
               <span>{settings.autoRecordGames ? "Active" : "Off"}</span>
               <input
                 type="checkbox"
@@ -377,13 +365,13 @@ export const GameShortcutView: React.FC<Props> = ({
                 onChange={(e) =>
                   void onSave({ ...settings, autoRecordGames: e.target.checked })
                 }
-                className="v-switch"
+                className="c-switch"
                 aria-label="Enable auto-start recording when games launch"
               />
             </label>
           </div>
 
-          <div className="divide-y divide-rule border-y border-rule">
+          <div className="divide-y divide-rule border-b border-rule">
             {settings.watchedGames.length === 0 ? (
               <p className="py-6 text-sm text-muted">
                 No games added yet. Add an executable name below to auto-start recording.
@@ -392,9 +380,9 @@ export const GameShortcutView: React.FC<Props> = ({
               settings.watchedGames.map((game, idx) => (
                 <div
                   key={`${game.processName}-${idx}`}
-                  className="flex items-center justify-between gap-4 py-3.5"
+                  className="flex items-center justify-between gap-4 py-3"
                 >
-                  <label className="flex min-w-0 cursor-pointer items-center gap-4">
+                  <label className="flex min-w-0 cursor-pointer items-center gap-3.5">
                     <input
                       type="checkbox"
                       checked={game.enabled}
@@ -403,11 +391,11 @@ export const GameShortcutView: React.FC<Props> = ({
                         next[idx] = { ...game, enabled: e.target.checked };
                         void onSave({ ...settings, watchedGames: next });
                       }}
-                      className="v-switch"
+                      className="c-switch"
                       aria-label={`Watch ${game.name}`}
                     />
                     <div className="min-w-0">
-                      <span className="block text-sm font-normal text-ink">{game.name}</span>
+                      <span className="block text-sm font-medium text-ink">{game.name}</span>
                       <span className="block truncate text-xs text-muted">
                         {game.processName}
                       </span>
@@ -423,25 +411,24 @@ export const GameShortcutView: React.FC<Props> = ({
                         watchedGames: settings.watchedGames.filter((_, i) => i !== idx),
                       })
                     }
-                    className="v-btn-danger v-btn-sm px-2.5"
+                    className="c-btn-danger c-btn-sm px-2.5"
                   >
-                    <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
               ))
             )}
           </div>
 
-          {/* Add Game Inline Form (auto-saves on Add) */}
-          <div className="pt-6">
-            <h3 className="text-base text-ink">Add another game</h3>
-            <p className="mt-1 text-xs text-muted">
+          <div className="pt-4">
+            <h3 className="text-sm font-semibold text-ink">Add another game</h3>
+            <p className="mt-0.5 text-xs text-muted">
               Enter the game title and its Task Manager process name (such as PointBlank.exe).
             </p>
 
-            <div className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
+            <div className="mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
               <div className="sm:col-span-5">
-                <label htmlFor="gs-new-name" className="mb-1.5 block text-xs text-muted">
+                <label htmlFor="gs-new-name" className="mb-1 block text-xs text-muted">
                   Game title
                 </label>
                 <input
@@ -450,12 +437,12 @@ export const GameShortcutView: React.FC<Props> = ({
                   value={newGameName}
                   onChange={(e) => setNewGameName(e.target.value)}
                   placeholder="Point Blank"
-                  className="v-field"
+                  className="c-field"
                 />
               </div>
 
               <div className="sm:col-span-5">
-                <label htmlFor="gs-new-proc" className="mb-1.5 block text-xs text-muted">
+                <label htmlFor="gs-new-proc" className="mb-1 block text-xs text-muted">
                   Process name (.exe)
                 </label>
                 <input
@@ -470,7 +457,7 @@ export const GameShortcutView: React.FC<Props> = ({
                     }
                   }}
                   placeholder="PointBlank.exe"
-                  className="v-field"
+                  className="c-field"
                 />
               </div>
 
@@ -478,9 +465,9 @@ export const GameShortcutView: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => void addWatchedGame()}
-                  className="v-btn-line h-10 w-full px-3"
+                  className="c-btn-sec h-[38px] w-full px-3"
                 >
-                  <Plus className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <Plus className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>Add</span>
                 </button>
               </div>

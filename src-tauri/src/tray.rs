@@ -27,6 +27,8 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let save_item = MenuItemBuilder::with_id("save_replay", "Save Replay Now").build(app)?;
     let toggle_item =
         MenuItemBuilder::with_id("toggle_buffer", "Start / Stop Recording").build(app)?;
+    let overlay_item =
+        MenuItemBuilder::with_id("toggle_overlay", "Toggle Input Overlay").build(app)?;
     let folder_item = MenuItemBuilder::with_id("open_folder", "Open Clips Folder").build(app)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "Quit Chronix").build(app)?;
@@ -36,6 +38,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &open_item,
             &save_item,
             &toggle_item,
+            &overlay_item,
             &folder_item,
             &sep,
             &quit_item,
@@ -81,6 +84,18 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
                 let _ = app.emit("recorder-status", rec.status());
             }
+            "toggle_overlay" => {
+                let state = app.state::<AppState>();
+                let updated = {
+                    let mut cfg = state.settings.lock();
+                    cfg.overlay_enabled = !cfg.overlay_enabled;
+                    let clone = cfg.clone();
+                    let _ = clone.save();
+                    clone
+                };
+                crate::overlay_window::sync_overlay_window(app, &updated);
+                let _ = app.emit_to("main", "settings-updated", &updated);
+            }
             "open_folder" => {
                 let state = app.state::<AppState>();
                 let dir = state.settings.lock().output_dir.clone();
@@ -89,6 +104,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "quit" => {
                 let state = app.state::<AppState>();
                 state.should_exit.store(true, Ordering::SeqCst);
+                if let Some(ov) = app.get_webview_window("overlay") {
+                    let _ = ov.close();
+                }
                 state.recorder.lock().stop();
                 app.exit(0);
             }

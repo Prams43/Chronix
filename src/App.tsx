@@ -12,12 +12,12 @@ import {
 } from "./types";
 import { DashboardView } from "./components/DashboardView";
 import { AutoClipView } from "./components/AutoClipView";
+import { OverlayView } from "./components/OverlayView";
 import { ClipsView } from "./components/ClipsView";
 import { VideoAudioView } from "./components/VideoAudioView";
 import { GameShortcutView } from "./components/GameShortcutView";
-import { InteractiveFieldBg } from "./components/InteractiveFieldBg";
 
-export type AppSection = "home" | "autoclip" | "clips" | "media" | "games";
+export type AppSection = "home" | "autoclip" | "overlay" | "clips" | "media" | "games";
 
 interface Toast {
   id: number;
@@ -51,6 +51,18 @@ const DEFAULT_SETTINGS: AppSettings = {
   watchedGames: [
     { name: "VALORANT", processName: "VALORANT-Win64-Shipping.exe", enabled: true },
   ],
+  overlayEnabled: false,
+  overlayStyle: "slant-wire",
+  overlayScale: 1.0,
+  overlayOpacity: 0.92,
+  overlayShowKeyboard: true,
+  overlayShowMouse: true,
+  overlayShowMouseRadar: true,
+  overlayCompactKeys: false,
+  overlayPosition: "bottom-left",
+  overlayX: 28,
+  overlayY: 520,
+  overlayLocked: true,
 };
 
 const DEFAULT_STATUS: RecorderStatus = {
@@ -130,6 +142,9 @@ export function App() {
     const unlistenStatus = listen<RecorderStatus>("recorder-status", (ev) => {
       setStatus(ev.payload);
     });
+    const unlistenSettings = listen<AppSettings>("settings-updated", (ev) => {
+      setSettings(ev.payload);
+    });
     const unlistenSaved = listen<SavedClipResult>("clip-saved", (ev) => {
       const c = ev.payload;
       pushToast(
@@ -144,6 +159,7 @@ export function App() {
 
     return () => {
       unlistenStatus.then((f) => f());
+      unlistenSettings.then((f) => f());
       unlistenSaved.then((f) => f());
       unlistenErr.then((f) => f());
     };
@@ -337,23 +353,20 @@ export function App() {
   const isClipsFixedViewport = section === "clips";
 
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-paper text-ink">
-      {/* Global Interactive Spatial Micro-Particle Field (behind all sections) */}
-      <InteractiveFieldBg />
-
-      {/* Locked Full-Bleed Top Bar (outside scroll container for 0px nav shift) */}
-      <header className="v-topbar relative z-10 flex h-14 shrink-0 items-stretch justify-between px-6">
-        <div className="flex items-stretch gap-4">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-paper text-ink">
+      {/* Locked Chronix Top Bar (clean matte surface, 0px shift across all 6 tabs) */}
+      <header className="c-topbar flex h-14 shrink-0 items-stretch justify-between px-5">
+        <div className="flex items-stretch gap-2">
           {/* Chronix Red C + Star Mark */}
           <button
             type="button"
             onClick={() => setSection("home")}
-            className="flex shrink-0 cursor-pointer items-center gap-2.5 pr-4 whitespace-nowrap transition-colors duration-100 hover:text-ink"
+            className="flex shrink-0 cursor-pointer items-center gap-2.5 pr-3 whitespace-nowrap"
             aria-label="Chronix home"
           >
             <svg
-              width="22"
-              height="22"
+              width="24"
+              height="24"
               viewBox="0 0 512 512"
               fill="none"
               aria-hidden="true"
@@ -378,16 +391,16 @@ export function App() {
                 fill="var(--color-brand-ink)"
               />
             </svg>
-            <span className="v-wordmark">Chronix</span>
+            <span className="c-wordmark">Chronix</span>
           </button>
 
-          {/* 5 Clean Navigation Tabs */}
+          {/* 6 Simple Section Tabs */}
           <nav aria-label="Main navigation" className="flex items-stretch">
             <button
               type="button"
               onClick={() => setSection("home")}
               aria-current={section === "home" ? "page" : undefined}
-              className="v-tab"
+              className="c-tab"
             >
               <span>Home</span>
             </button>
@@ -396,13 +409,23 @@ export function App() {
               type="button"
               onClick={() => setSection("autoclip")}
               aria-current={section === "autoclip" ? "page" : undefined}
-              className="v-tab"
+              className="c-tab"
             >
               <span>Auto-Clip</span>
               {status.reelKills > 0 && (
-                <span className="v-num text-xs text-accent">
-                  {status.reelKills}K
-                </span>
+                <span className="c-num text-xs text-accent">{status.reelKills}K</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSection("overlay")}
+              aria-current={section === "overlay" ? "page" : undefined}
+              className="c-tab"
+            >
+              <span>Overlay</span>
+              {settings?.overlayEnabled && (
+                <span className="text-xs font-semibold text-accent">On</span>
               )}
             </button>
 
@@ -413,17 +436,17 @@ export function App() {
                 refreshClips();
               }}
               aria-current={section === "clips" ? "page" : undefined}
-              className="v-tab"
+              className="c-tab"
             >
               <span>Clips</span>
-              <span className="v-num text-xs text-muted">{clips.length}</span>
+              <span className="c-num text-xs text-muted">{clips.length}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSection("media")}
               aria-current={section === "media" ? "page" : undefined}
-              className="v-tab"
+              className="c-tab"
             >
               <span>Video &amp; Audio</span>
             </button>
@@ -432,24 +455,30 @@ export function App() {
               type="button"
               onClick={() => setSection("games")}
               aria-current={section === "games" ? "page" : undefined}
-              className="v-tab"
+              className="c-tab"
             >
               <span>Games &amp; Hotkeys</span>
             </button>
           </nav>
         </div>
 
-        {/* Right Telemetry + Gaming Mode Pill */}
-        <div className="flex shrink-0 items-center gap-5">
+        {/* Right Live Status + Gaming Mode */}
+        <div className="flex shrink-0 items-center gap-4">
           <div
             role="status"
             aria-live="polite"
-            className="hidden items-baseline gap-3 text-xs lg:flex"
+            className="hidden items-center gap-2.5 text-xs xl:flex"
           >
-            <span className={status.isRecording ? "text-accent" : "text-muted"}>
-              {status.isRecording ? "Live" : "Standby"}
+            <span
+              className={`rounded-full px-2 py-0.5 font-medium ${
+                status.isRecording
+                  ? "bg-live-wash text-live"
+                  : "bg-paper-3 text-muted"
+              }`}
+            >
+              {status.isRecording ? "Recording" : "Standby"}
             </span>
-            <span className="v-num text-ink-2">
+            <span className="c-num text-ink-2">
               {formatBytes(status.buffer.ramBytes)}
             </span>
           </div>
@@ -457,10 +486,10 @@ export function App() {
           <button
             type="button"
             onClick={handleHideToTray}
-            className="v-btn-line v-btn-sm"
-            title="Close window to System Tray (0 MB UI RAM) while the native Rust recorder runs"
+            className="c-btn-sec c-btn-sm"
+            title="Minimize to System Tray (0 MB UI RAM) while the native Rust recorder runs"
           >
-            <Minimize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <Minimize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Gaming Mode</span>
           </button>
         </div>
@@ -470,8 +499,8 @@ export function App() {
       <main
         className={
           isClipsFixedViewport
-            ? "relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden"
-            : "v-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto"
+            ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+            : "c-scroll flex min-h-0 flex-1 flex-col overflow-y-auto"
         }
       >
         {settings && section === "home" && (
@@ -495,6 +524,13 @@ export function App() {
             busySave={busySave}
             onUpdateSettings={(updated) => handleSaveSettings(updated, true)}
             onFinalizeReel={handleFinalizeReel}
+          />
+        )}
+
+        {settings && section === "overlay" && (
+          <OverlayView
+            settings={settings}
+            onUpdateSettings={(updated) => handleSaveSettings(updated, true)}
           />
         )}
 
@@ -539,7 +575,7 @@ export function App() {
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto rounded-sm border px-4 py-2.5 text-sm ${
+            className={`pointer-events-auto rounded-md border px-4 py-2.5 text-sm font-medium ${
               t.kind === "success"
                 ? "border-accent-edge bg-paper-2 text-ink"
                 : "border-danger-edge bg-paper-2 text-danger"

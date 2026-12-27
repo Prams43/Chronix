@@ -1,44 +1,55 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage · dealt: 2/3, seed lightweight-native-desktop-instant-4376·4fa3e456·2026-12-24·r0 · vantage: terrain/crimson · posture: Restrained · redesign: full · scope: app · v2.0.0 */
-/* critique: Calibrated Vantage obsidian material to Leica crimson accent (matching Chronix C+star mark) with a global interactive micro-particle field behind every section, high-contrast crimson text token, and zero neon glow or spiderweb lines. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Chronix Studio · dealt: custom · posture: Restrained · redesign: full · scope: app · v2.0.0 */
+/* critique: Simplified Chronix to calm matte charcoal surfaces inspired by Medal and Insights Capture clarity while preserving Chronix's top-bar architecture, signature crimson accent, crisp Plus Jakarta Sans readability, and zero visual noise. */
 @import "tailwindcss";
 
 :root {
-  --color-paper: oklch(12.2% 0.011 18);
-  --color-paper-2: oklch(16% 0.013 18);
-  --color-paper-3: oklch(20.5% 0.016 18);
-  --color-paper-veil: oklch(12.2% 0.011 18 / 0.82);
-  --color-paper-stage: oklch(14% 0.012 18 / 0.72);
-  --color-ink: oklch(95.5% 0.007 40);
-  --color-ink-2: oklch(82% 0.012 32);
-  --color-muted: oklch(65% 0.016 26);
-  --color-rule: oklch(25.5% 0.016 20);
-  --color-rule-2: oklch(35% 0.022 22);
-  --color-crimson: oklch(56.5% 0.215 25);
-  --color-crimson-hi: oklch(62.5% 0.22 25);
-  --color-accent: oklch(72.5% 0.165 25);
-  --color-accent-hi: oklch(80% 0.15 25);
-  --color-accent-ink: oklch(98.5% 0.004 50);
-  --color-accent-edge: oklch(48% 0.16 25);
-  --color-accent-wash: oklch(19% 0.052 24);
-  --color-focus: oklch(72.5% 0.18 25);
-  --color-danger: oklch(74% 0.155 28);
-  --color-danger-edge: oklch(44% 0.125 26);
-  --color-danger-wash: oklch(18% 0.04 24);
-  --color-brand-red: oklch(56% 0.215 26);
-  --color-brand-ink: oklch(98.5% 0.004 50);
-  --point-lo: oklch(44% 0.048 22);
-  --point-mid: oklch(60% 0.115 24);
-  --point-hi: oklch(91% 0.035 30);
-  --point-signal: oklch(66% 0.22 25);
-  --color-slot: oklch(20.5% 0.016 18);
-  --font-display: "Geologica", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Geologica", ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 4px;
+  --color-paper: #101114;
+  --color-paper-2: #16181d;
+  --color-paper-3: #1d2027;
+  --color-paper-hover: #232730;
+  --color-ink: #f3f4f6;
+  --color-ink-2: #b8bec9;
+  --color-muted: #848c99;
+  --color-rule: #252831;
+  --color-rule-2: #343946;
+  --color-crimson: #dc2626;
+  --color-crimson-hi: #ef4444;
+  --color-accent: #f87171;
+  --color-accent-hi: #fca5a5;
+  --color-accent-ink: #ffffff;
+  --color-accent-edge: rgba(239, 68, 68, 0.45);
+  --color-accent-wash: rgba(220, 38, 38, 0.14);
+  --color-live: #4ade80;
+  --color-live-wash: rgba(74, 222, 128, 0.12);
+  --color-focus: #ef4444;
+  --color-danger: #f87171;
+  --color-danger-edge: rgba(248, 113, 113, 0.42);
+  --color-danger-wash: rgba(220, 38, 38, 0.13);
+  --color-brand-red: #dc2626;
+  --color-brand-ink: #ffffff;
+  /* Input Overlay palette tokens (all 5 styles draw strictly from root tokens) */
+  --ov-wire-bg: rgba(8, 9, 12, 0.72);
+  --ov-wire-stroke: #f3f4f6;
+  --ov-3d-top: #262930;
+  --ov-3d-base: #13151a;
+  --ov-3d-border: #3a3f4b;
+  --ov-3d-mouse-a: #343842;
+  --ov-3d-mouse-b: #181a20;
+  --ov-glass-bg: rgba(16, 17, 20, 0.78);
+  --ov-glass-border: rgba(255, 255, 255, 0.14);
+  --ov-ghost-bg: rgba(15, 16, 20, 0.42);
+  --ov-ghost-border: rgba(255, 255, 255, 0.2);
+  --ov-arcade-bg: #181a21;
+  --ov-arcade-border: #484e5e;
+  --ov-unlock-bg: rgba(16, 17, 20, 0.22);
+  --ov-3d-hi: rgba(255, 255, 255, 0.08);
+  --ov-3d-hi-active: rgba(255, 255, 255, 0.25);
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 10px;
+  --radius-sm: 6px;
   --radius-pill: 999px;
   --rule-hair: 1px;
-  --tick: 10px;
-  --tracking-display: -0.035em;
-  --display-weight: 300;
   --dur-short: 140ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -52,11 +63,14 @@
   --color-muted: var(--color-muted);
   --color-rule: var(--color-rule);
   --color-rule-2: var(--color-rule-2);
+  --color-crimson: var(--color-crimson);
   --color-accent: var(--color-accent);
   --color-accent-hi: var(--color-accent-hi);
   --color-accent-ink: var(--color-accent-ink);
   --color-accent-edge: var(--color-accent-edge);
   --color-accent-wash: var(--color-accent-wash);
+  --color-live: var(--color-live);
+  --color-live-wash: var(--color-live-wash);
   --color-danger: var(--color-danger);
   --color-danger-edge: var(--color-danger-edge);
   --color-danger-wash: var(--color-danger-wash);
@@ -72,21 +86,26 @@
     color: var(--color-ink);
     font-family: var(--font-body);
     font-size: 16px;
-    font-weight: 300;
-    font-variation-settings: "SHRP" 0;
-    line-height: 1.55;
+    font-weight: 400;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     color-scheme: dark;
+  }
+
+  html.overlay-mode,
+  body.overlay-mode {
+    background-color: transparent !important;
+    overflow: hidden !important;
+    user-select: none;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: var(--display-weight);
-    font-variation-settings: "SHRP" 100;
-    letter-spacing: var(--tracking-display);
-    line-height: 1.05;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
     text-wrap: balance;
     overflow-wrap: break-word;
     min-width: 0;
@@ -104,308 +123,258 @@
 }
 
 /* Scrollbar stability inside fixed desktop shell */
-.v-scroll {
+.c-scroll {
   scrollbar-gutter: stable;
 }
 
-.v-scroll::-webkit-scrollbar,
-.v-thin-scroll::-webkit-scrollbar {
+.c-scroll::-webkit-scrollbar,
+.c-thin-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.v-scroll::-webkit-scrollbar-track,
-.v-thin-scroll::-webkit-scrollbar-track {
+.c-scroll::-webkit-scrollbar-track,
+.c-thin-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.v-scroll::-webkit-scrollbar-thumb,
-.v-thin-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-rule);
-  border-radius: var(--radius-pill);
-}
-
-.v-scroll::-webkit-scrollbar-thumb:hover,
-.v-thin-scroll::-webkit-scrollbar-thumb:hover {
+.c-scroll::-webkit-scrollbar-thumb,
+.c-thin-scroll::-webkit-scrollbar-thumb {
   background: var(--color-rule-2);
+  border-radius: var(--radius-sm);
 }
 
-/* Translucent Top Navigation Bar (locked 0px shift, reveals interactive field beneath) */
-.v-topbar {
-  background-color: var(--color-paper-veil);
+/* Top Navigation Bar (Chronix signature layout, 0px shift across all 6 tabs) */
+.c-topbar {
+  background-color: var(--color-paper-2);
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
-.v-wordmark {
+.c-wordmark {
   font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 400;
-  font-variation-settings: "SHRP" 100;
+  font-size: 0.98rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-ink);
 }
 
-.v-tab {
+.c-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   height: 100%;
-  padding: 0 1.05rem;
+  padding: 0 0.85rem;
   border: 0;
   background: transparent;
   color: var(--color-muted);
   font-family: var(--font-body);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font-size: 0.84rem;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--dur-short) var(--ease-out);
 }
 
-.v-tab:hover {
+.c-tab:hover {
   color: var(--color-ink);
 }
 
-.v-tab[aria-current="page"] {
+.c-tab[aria-current="page"] {
   color: var(--color-ink);
 }
 
-.v-tab[aria-current="page"]::after {
+.c-tab[aria-current="page"]::after {
   content: "";
   position: absolute;
-  left: 1.05rem;
-  right: 1.05rem;
+  left: 0.85rem;
+  right: 0.85rem;
   bottom: 0;
   height: 2px;
   background-color: var(--color-crimson);
 }
 
-/* Vantage Corner-Tick Measurement Frame (translucent stage over live background) */
-.v-ticks {
-  position: relative;
-  background-color: var(--color-paper-stage);
-}
-
-.v-ticks-quiet {
-  position: relative;
+/* Clean Matte Studio Panels (Medal / Insights clarity, Chronix tone) */
+.c-panel {
   background-color: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
 }
 
-.v-ticks::before,
-.v-ticks-quiet::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border: var(--rule-hair) solid var(--color-rule-2);
-  -webkit-mask: conic-gradient(
-      at var(--tick) var(--tick),
-      transparent 75%,
-      var(--color-ink) 0
-    )
-    0 0 / calc(100% - var(--tick)) calc(100% - var(--tick));
-  mask: conic-gradient(
-      at var(--tick) var(--tick),
-      transparent 75%,
-      var(--color-ink) 0
-    )
-    0 0 / calc(100% - var(--tick)) calc(100% - var(--tick));
+.c-panel-inset {
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-sm);
 }
 
-.v-ticks-active::before {
-  border-color: var(--color-crimson);
-}
-
-/* Tabular Figures and Units (never monospace) */
-.v-num {
+/* Tabular Figures */
+.c-num {
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
 }
 
-.v-stat {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  font-weight: 200;
-  font-variation-settings: "SHRP" 100;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.v-unit {
-  color: var(--color-muted);
-  font-size: 0.72em;
-  font-weight: 300;
-  margin-left: 0.25em;
-}
-
-/* Vantage Controls: ONE Filled Crimson Pill CTA + Hairline Secondary Pill */
-.v-btn {
+/* Primary Filled Crimson Button (single primary recipe) */
+.c-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0 1.4rem;
+  min-height: 40px;
+  padding: 0 1.2rem;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background-color: var(--color-crimson);
   color: var(--color-accent-ink);
   font-family: var(--font-body);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out);
 }
 
-.v-btn:hover:not(:disabled) {
+.c-btn:hover:not(:disabled) {
   background-color: var(--color-crimson-hi);
 }
 
-.v-btn:active:not(:disabled) {
+.c-btn:active:not(:disabled) {
   background-color: var(--color-crimson);
 }
 
-.v-btn:disabled {
+.c-btn:disabled {
   background-color: var(--color-paper-3);
   color: var(--color-muted);
   cursor: not-allowed;
 }
 
-.v-btn-line {
+/* Secondary Quiet Surface Button */
+.c-btn-sec {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 44px;
-  padding: 0 1.25rem;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-paper-stage);
+  min-height: 40px;
+  padding: 0 1rem;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-paper-3);
   color: var(--color-ink);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2);
   font-family: var(--font-body);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out),
-    box-shadow var(--dur-short) var(--ease-out);
+    border-color var(--dur-short) var(--ease-out);
 }
 
-.v-btn-line:hover:not(:disabled) {
-  background-color: var(--color-paper-2);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-muted);
+.c-btn-sec:hover:not(:disabled) {
+  background-color: var(--color-paper-hover);
+  border-color: var(--color-muted);
 }
 
-.v-btn-line:active:not(:disabled) {
-  background-color: var(--color-paper-3);
-}
-
-.v-btn-line:disabled {
+.c-btn-sec:disabled {
   color: var(--color-muted);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
+  border-color: var(--color-rule);
+  background-color: var(--color-paper-2);
   cursor: not-allowed;
 }
 
-.v-btn-danger {
+/* Danger Outline Button */
+.c-btn-danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 44px;
-  padding: 0 1.25rem;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-paper-stage);
+  min-height: 40px;
+  padding: 0 1rem;
+  border: var(--rule-hair) solid var(--color-danger-edge);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
   color: var(--color-danger);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-danger-edge);
   font-family: var(--font-body);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out);
 }
 
-.v-btn-danger:hover:not(:disabled) {
+.c-btn-danger:hover:not(:disabled) {
   background-color: var(--color-danger-wash);
 }
 
-.v-btn-danger:disabled {
+.c-btn-danger:disabled {
   color: var(--color-muted);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
+  border-color: var(--color-rule);
   cursor: not-allowed;
 }
 
-.v-btn-sm {
-  min-height: 34px;
-  padding: 0 0.95rem;
+.c-btn-sm {
+  min-height: 32px;
+  padding: 0 0.8rem;
   font-size: 0.8125rem;
 }
 
-/* Inline Choice Pill (lookback, kill count, presets) */
-.v-pill {
+/* Segmented Choice Chip */
+.c-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 36px;
-  padding: 0 0.95rem;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-paper-stage);
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0 0.85rem;
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-paper);
   color: var(--color-ink-2);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
   font-family: var(--font-body);
   font-size: 0.8125rem;
-  font-weight: 400;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out),
     color var(--dur-short) var(--ease-out),
-    box-shadow var(--dur-short) var(--ease-out);
+    border-color var(--dur-short) var(--ease-out);
 }
 
-.v-pill:hover:not(:disabled) {
+.c-chip:hover:not(:disabled) {
   color: var(--color-ink);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2);
-  background-color: var(--color-paper-2);
+  border-color: var(--color-rule-2);
+  background-color: var(--color-paper-3);
 }
 
-.v-pill[aria-pressed="true"] {
+.c-chip[aria-pressed="true"] {
   background-color: var(--color-accent-wash);
   color: var(--color-accent);
-  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-accent-edge);
+  border-color: var(--color-accent-edge);
 }
 
-.v-pill:disabled {
+.c-chip:disabled {
   color: var(--color-muted);
   cursor: not-allowed;
 }
 
-/* Keybind Display Badge */
-.v-key {
+/* Keybind Badge */
+.c-key {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.55rem;
+  padding: 0.12rem 0.5rem;
   border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-card);
-  background-color: var(--color-paper-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-paper-3);
   color: var(--color-ink);
   font-size: 0.8125rem;
-  font-weight: 400;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* Vantage Pill Toggle Switch (warm alabaster off, Leica crimson on) */
-.v-switch {
+/* Clean Toggle Switch */
+.c-switch {
   appearance: none;
   position: relative;
-  width: 44px;
+  width: 42px;
   height: 24px;
   flex-shrink: 0;
   border: var(--rule-hair) solid var(--color-rule-2);
@@ -416,7 +385,7 @@
     border-color var(--dur-short) var(--ease-out);
 }
 
-.v-switch::after {
+.c-switch::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -425,56 +394,54 @@
   height: 18px;
   border-radius: var(--radius-pill);
   background-color: var(--color-ink);
-  transition: transform var(--dur-short) var(--ease-out),
-    background-color var(--dur-short) var(--ease-out);
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
-.v-switch:checked {
+.c-switch:checked {
   background-color: var(--color-crimson);
   border-color: var(--color-crimson);
 }
 
-.v-switch:checked::after {
-  transform: translateX(20px);
-  background-color: var(--color-accent-ink);
+.c-switch:checked::after {
+  transform: translateX(18px);
 }
 
-.v-switch:disabled {
+.c-switch:disabled {
   cursor: not-allowed;
-  background-color: var(--color-paper-2);
+  background-color: var(--color-paper);
   border-color: var(--color-rule);
 }
 
-.v-switch:disabled::after {
+.c-switch:disabled::after {
   background-color: var(--color-muted);
 }
 
-/* Vantage Precision Checkbox (Crimson fill when checked) */
-.v-check {
+/* Checkbox */
+.c-check {
   appearance: none;
   position: relative;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
   border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-card);
-  background-color: var(--color-paper-2);
+  border-radius: 4px;
+  background-color: var(--color-paper);
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out),
     border-color var(--dur-short) var(--ease-out);
 }
 
-.v-check:hover:not(:disabled) {
+.c-check:hover:not(:disabled) {
   border-color: var(--color-muted);
 }
 
-.v-check:checked,
-.v-check:indeterminate {
+.c-check:checked,
+.c-check:indeterminate {
   background-color: var(--color-crimson);
   border-color: var(--color-crimson);
 }
 
-.v-check:checked::after {
+.c-check:checked::after {
   content: "";
   position: absolute;
   left: 4.5px;
@@ -486,7 +453,7 @@
   transform: rotate(45deg);
 }
 
-.v-check:indeterminate::after {
+.c-check:indeterminate::after {
   content: "";
   position: absolute;
   left: 3px;
@@ -496,20 +463,14 @@
   background-color: var(--color-accent-ink);
 }
 
-.v-check:disabled {
-  cursor: not-allowed;
-  border-color: var(--color-rule);
-  background-color: var(--color-paper);
-}
-
-/* Inputs and Selects (hairline well, crimson caret) */
-.v-field {
+/* Form Input & Select */
+.c-field {
   width: 100%;
-  min-height: 40px;
-  padding: 0.5rem 0.8rem;
-  border: var(--rule-hair) solid var(--color-rule);
-  border-radius: var(--radius-card);
-  background-color: var(--color-paper-2);
+  min-height: 38px;
+  padding: 0.45rem 0.75rem;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-paper);
   color: var(--color-ink);
   caret-color: var(--color-accent);
   font-family: var(--font-body);
@@ -518,69 +479,98 @@
   transition: border-color var(--dur-short) var(--ease-out);
 }
 
-.v-field:hover {
-  border-color: var(--color-rule-2);
+.c-field:hover {
+  border-color: var(--color-muted);
 }
 
-.v-field:focus {
+.c-field:focus {
   outline: none;
   border-color: var(--color-crimson);
 }
 
-.v-field::placeholder {
+.c-field::placeholder {
   color: var(--color-muted);
 }
 
-/* Minimal Hairline Slider */
-.v-slider {
+/* Range Slider */
+.c-slider {
   appearance: none;
   width: 100%;
-  height: 2px;
-  background: var(--color-rule-2);
+  height: 4px;
+  background: var(--color-paper-3);
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
-.v-slider::-webkit-slider-thumb {
+.c-slider::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
   height: 14px;
   border-radius: var(--radius-pill);
   background: var(--color-crimson);
-  border: 2px solid var(--color-paper);
+  border: 2px solid var(--color-ink);
   cursor: pointer;
   transition: transform var(--dur-short) var(--ease-out);
 }
 
-.v-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+.c-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
 }
 
-.v-slider:disabled {
+.c-slider:disabled {
   cursor: not-allowed;
   background: var(--color-rule);
 }
 
-.v-slider:disabled::-webkit-slider-thumb {
+.c-slider:disabled::-webkit-slider-thumb {
   background: var(--color-muted);
+  border-color: var(--color-paper-2);
 }
 
-/* Replay Buffer Progress Bar (GPU scaleX only) */
-.v-meter-track {
+/* Linear Replay Buffer Bar (GPU scaleX only) */
+.c-meter-track {
   position: relative;
-  height: 4px;
+  height: 6px;
   width: 100%;
   background-color: var(--color-paper-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
-.v-meter-fill {
+.c-meter-fill {
   height: 100%;
   width: 100%;
   transform-origin: left center;
   background-color: var(--color-crimson);
-  transition: transform 280ms var(--ease-out);
+  border-radius: var(--radius-sm);
+  transition: transform 240ms var(--ease-out);
+}
+
+/* Overlay Unlock Drag Frame */
+.c-overlay-unlocked {
+  border: 1px dashed var(--color-accent-edge);
+  border-radius: var(--radius-card);
+  background-color: var(--ov-unlock-bg);
+  cursor: grab;
+}
+
+.c-overlay-unlocked:active {
+  cursor: grabbing;
+}
+
+/* Keycap 3D press elevation for Tactile 3D overlay style */
+.ov-3d-key {
+  background: linear-gradient(180deg, var(--ov-3d-top) 0%, var(--ov-3d-base) 100%);
+  border: 1px solid var(--ov-3d-border);
+  box-shadow: 0 3px 0 var(--ov-3d-base), inset 0 1px 0 var(--ov-3d-hi);
+  transition: transform 45ms linear, background-color 45ms linear;
+}
+
+.ov-3d-key-active {
+  background: linear-gradient(180deg, var(--color-crimson-hi) 0%, var(--color-crimson) 100%);
+  border: 1px solid var(--color-accent-hi);
+  box-shadow: 0 1px 0 var(--ov-3d-base), inset 0 1px 0 var(--ov-3d-hi-active);
+  transform: translateY(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {

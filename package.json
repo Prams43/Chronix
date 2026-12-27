@@ -1,7 +1,7 @@
 {
   "name": "chronix",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Ultra-lightweight 100% native Rust open-source instant replay & game highlight clipper for Windows",
   "type": "module",
   "scripts": {
