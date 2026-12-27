@@ -1,6 +1,7 @@
 use crate::valorant_kill::KillfeedRoiFrame;
+use std::time::{Duration, Instant};
 use windows::core::Interface;
-use windows::Win32::Foundation::{HMODULE, RECT};
+use windows::Win32::Foundation::{HMODULE, LUID, RECT};
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
 };
@@ -50,6 +51,7 @@ pub struct NativeGpuCapture {
     pub context: ID3D11DeviceContext,
     video_device: ID3D11VideoDevice,
     video_context: ID3D11VideoContext,
+    adapter_luid: LUID,
     output1: IDXGIOutput1,
     duplication: Option<IDXGIOutputDuplication>,
     vp_enum: Option<ID3D11VideoProcessorEnumerator>,
@@ -63,6 +65,14 @@ pub struct NativeGpuCapture {
     last_desktop_dims: (u32, u32),
     overlay_tex_ptr: usize,
     overlay_view: Option<ID3D11VideoProcessorInputView>,
+    overlay_blt_supported: bool,
+    overlay_blt_failures: u32,
+    last_rebind_attempt: Instant,
+    last_health_check: Instant,
+    consecutive_dupl_failures: u32,
+    /// Set to `true` if Windows moved the primary display to another GPU/adapter (e.g. Advanced Optimus)
+    /// or reset the D3D11 device after Disable Monitor, signaling `recorder.rs` to hot-recreate capture cleanly.
+    pub needs_full_recreate: bool,
     roi_staging: Option<ID3D11Texture2D>,
     roi_dims: (u32, u32),
     pub out_width: u32,
@@ -71,42 +81,86 @@ pub struct NativeGpuCapture {
     pub adapter_name: String,
 }
 
+#[inline]
+fn luid_eq(a: LUID, b: LUID) -> bool {
+    a.LowPart == b.LowPart && a.HighPart == b.HighPart
+}
+
+#[inline]
+fn score_output_rect(attached: bool, rect: RECT, matches_preferred_luid: bool) -> i32 {
+    if !attached {
+        return -1;
+    }
+    let is_primary = rect.left <= 0 && rect.right > 0 && rect.top <= 0 && rect.bottom > 0;
+    let mut score = 10;
+    if is_primary {
+        score += 1000;
+    }
+    if matches_preferred_luid {
+        score += 100;
+    }
+    score
+}
+
+/// Enumerate a fresh `IDXGIFactory1` across ALL adapters and ALL outputs to find the active
+/// Windows Primary Monitor (`DesktopCoordinates` containing `(0, 0)` and `AttachedToDesktop == true`).
+/// Survives Device Manager "Disable Monitor" (True Stretch), multi-monitor setups, and MUX switches.
+unsafe fn find_primary_dxgi_output(
+    preferred_luid: Option<LUID>,
+) -> Result<(IDXGIAdapter1, IDXGIOutput1, LUID, String), String> {
+    let factory: IDXGIFactory1 =
+        CreateDXGIFactory1().map_err(|e| format!("CreateDXGIFactory1 failed: {e}"))?;
+
+    let mut best: Option<(i32, IDXGIAdapter1, IDXGIOutput1, LUID, String)> = None;
+
+    for a_idx in 0..16 {
+        let Ok(adapter) = factory.EnumAdapters1(a_idx) else {
+            break;
+        };
+        let Ok(a_desc) = adapter.GetDesc1() else {
+            continue;
+        };
+        let luid = a_desc.AdapterLuid;
+        let matches_pref = preferred_luid.map(|p| luid_eq(p, luid)).unwrap_or(false);
+        let name_len = a_desc
+            .Description
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(a_desc.Description.len());
+        let adapter_name = String::from_utf16_lossy(&a_desc.Description[..name_len]);
+
+        for o_idx in 0..16 {
+            let Ok(output) = adapter.EnumOutputs(o_idx) else {
+                break;
+            };
+            let Ok(out1) = output.cast::<IDXGIOutput1>() else {
+                continue;
+            };
+            let Ok(o_desc) = out1.GetDesc() else {
+                continue;
+            };
+            let score = score_output_rect(
+                o_desc.AttachedToDesktop.as_bool(),
+                o_desc.DesktopCoordinates,
+                matches_pref,
+            );
+            if score < 0 {
+                continue;
+            }
+            if best.as_ref().map(|b| score > b.0).unwrap_or(true) {
+                best = Some((score, adapter.clone(), out1, luid, adapter_name.clone()));
+            }
+        }
+    }
+
+    best.map(|(_, a, o, l, n)| (a, o, l, n))
+        .ok_or_else(|| "Tidak ditemukan monitor/adapter DXGI aktif".to_string())
+}
+
 impl NativeGpuCapture {
     pub fn new(out_width: u32, out_height: u32, stretch_to_16_9: bool) -> Result<Self, String> {
         unsafe {
-            let factory: IDXGIFactory1 =
-                CreateDXGIFactory1().map_err(|e| format!("CreateDXGIFactory1 failed: {e}"))?;
-
-            // Find the adapter that owns the primary monitor output (Output 0)
-            let mut chosen_adapter: Option<IDXGIAdapter1> = None;
-            let mut chosen_output: Option<IDXGIOutput1> = None;
-            let mut adapter_name = String::from("GPU");
-
-            for idx in 0..8 {
-                let Ok(adapter) = factory.EnumAdapters1(idx) else {
-                    break;
-                };
-                if let Ok(output) = adapter.EnumOutputs(0) {
-                    if let Ok(out1) = output.cast::<IDXGIOutput1>() {
-                        if let Ok(desc) = adapter.GetDesc1() {
-                            let len = desc
-                                .Description
-                                .iter()
-                                .position(|&c| c == 0)
-                                .unwrap_or(desc.Description.len());
-                            adapter_name = String::from_utf16_lossy(&desc.Description[..len]);
-                        }
-                        chosen_adapter = Some(adapter);
-                        chosen_output = Some(out1);
-                        break;
-                    }
-                }
-            }
-
-            let adapter =
-                chosen_adapter.ok_or_else(|| "Tidak ditemukan monitor/adapter DXGI aktif".to_string())?;
-            let output1 =
-                chosen_output.ok_or_else(|| "Tidak ditemukan IDXGIOutput1 primer".to_string())?;
+            let (adapter, output1, adapter_luid, adapter_name) = find_primary_dxgi_output(None)?;
 
             let feature_levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
             let mut device_opt: Option<ID3D11Device> = None;
@@ -171,6 +225,7 @@ impl NativeGpuCapture {
                 context,
                 video_device,
                 video_context,
+                adapter_luid,
                 output1,
                 duplication: None,
                 vp_enum: None,
@@ -184,6 +239,12 @@ impl NativeGpuCapture {
                 last_desktop_dims: (0, 0),
                 overlay_tex_ptr: 0,
                 overlay_view: None,
+                overlay_blt_supported: true,
+                overlay_blt_failures: 0,
+                last_rebind_attempt: Instant::now() - Duration::from_secs(1),
+                last_health_check: Instant::now(),
+                consecutive_dupl_failures: 0,
+                needs_full_recreate: false,
                 roi_staging: None,
                 roi_dims: (0, 0),
                 out_width,
@@ -197,17 +258,79 @@ impl NativeGpuCapture {
         }
     }
 
+    /// Re-acquire DXGI Desktop Duplication, automatically refreshing `IDXGIFactory1` + `IDXGIOutput1`
+    /// when Windows tears down and recreates the monitor (e.g. Device Manager "Disable Monitor" for
+    /// VALORANT True Stretch, monitor hotplug, or resolution/fullscreen switches).
     fn ensure_duplication(&mut self) -> Result<(), String> {
         if self.duplication.is_some() {
             return Ok(());
         }
+        // Avoid hammering DXGI every millisecond while Windows is mid-blink during Disable Monitor
+        if self.consecutive_dupl_failures > 0
+            && self.last_rebind_attempt.elapsed() < Duration::from_millis(110)
+        {
+            return Err("Waiting for display topology settle".into());
+        }
+        self.last_rebind_attempt = Instant::now();
+
         unsafe {
-            let dupl = self
-                .output1
-                .DuplicateOutput(&self.device)
-                .map_err(|e| format!("DuplicateOutput failed: {e}"))?;
-            self.duplication = Some(dupl);
-            Ok(())
+            // If D3D11 device was removed/reset by driver or MUX switch, request clean hot-recreate
+            if self.device.GetDeviceRemovedReason().is_err() {
+                self.needs_full_recreate = true;
+                return Err("D3D11 device removed".into());
+            }
+
+            // 1. Fast path: try duplicating the current output directly (Alt-Tab / normal res change)
+            if let Ok(dupl) = self.output1.DuplicateOutput(&self.device) {
+                self.duplication = Some(dupl);
+                self.consecutive_dupl_failures = 0;
+                return Ok(());
+            }
+
+            // 2. Topology-change path (Disable Monitor True Stretch / Enable Monitor / Display swap):
+            // Create a fresh IDXGIFactory1 and re-locate the live Windows Primary Monitor!
+            match find_primary_dxgi_output(Some(self.adapter_luid)) {
+                Ok((_fresh_adapter, fresh_out1, fresh_luid, _fresh_name)) => {
+                    if !luid_eq(fresh_luid, self.adapter_luid) {
+                        // Primary display moved to another GPU (e.g. NVIDIA Advanced Optimus / MUX)
+                        self.needs_full_recreate = true;
+                        return Err("Primary display moved to another GPU adapter".into());
+                    }
+
+                    self.output1 = fresh_out1;
+                    // Clear cached VideoProcessor & desktop texture so new True Stretch dims bind cleanly
+                    self.vp = None;
+                    self.vp_enum = None;
+                    self.overlay_view = None;
+                    self.last_desktop_tex = None;
+                    self.overlay_blt_supported = true;
+                    self.overlay_blt_failures = 0;
+
+                    match self.output1.DuplicateOutput(&self.device) {
+                        Ok(dupl) => {
+                            self.duplication = Some(dupl);
+                            self.consecutive_dupl_failures = 0;
+                            return Ok(());
+                        }
+                        Err(e) => {
+                            self.consecutive_dupl_failures =
+                                self.consecutive_dupl_failures.saturating_add(1);
+                            if self.consecutive_dupl_failures >= 14 {
+                                self.needs_full_recreate = true;
+                            }
+                            return Err(format!("DuplicateOutput after refresh failed: {e}"));
+                        }
+                    }
+                }
+                Err(e) => {
+                    self.consecutive_dupl_failures =
+                        self.consecutive_dupl_failures.saturating_add(1);
+                    if self.consecutive_dupl_failures >= 14 {
+                        self.needs_full_recreate = true;
+                    }
+                    Err(e)
+                }
+            }
         }
     }
 
@@ -457,10 +580,14 @@ impl NativeGpuCapture {
         self.ensure_video_processor(src_w, src_h)?;
 
         // Prepare Stream 1 BEFORE borrowing vp_enum/vp mutably/immutably
-        let overlay_iv = if let Some(ov) = overlay {
-            match self.prepare_overlay_stream(ov) {
-                Ok(iv) => Some((iv, ov)),
-                Err(_) => None,
+        let overlay_iv = if self.overlay_blt_supported {
+            if let Some(ov) = overlay {
+                match self.prepare_overlay_stream(ov) {
+                    Ok(iv) => Some((iv, ov)),
+                    Err(_) => None,
+                }
+            } else {
+                None
             }
         } else {
             None
@@ -510,6 +637,7 @@ impl NativeGpuCapture {
             self.video_context
                 .VideoProcessorSetStreamAlpha(vp, 1, true, 1.0);
 
+            let in_view_fallback = in_view.clone();
             let mut streams = [
                 D3D11_VIDEO_PROCESSOR_STREAM {
                     Enable: true.into(),
@@ -539,10 +667,37 @@ impl NativeGpuCapture {
                 },
             ];
 
-            let res = self.video_context.VideoProcessorBlt(vp, out_view, 0, &streams);
+            let two_stream_res = self.video_context.VideoProcessorBlt(vp, out_view, 0, &streams);
             std::mem::ManuallyDrop::drop(&mut streams[0].pInputSurface);
             std::mem::ManuallyDrop::drop(&mut streams[1].pInputSurface);
-            res
+
+            if two_stream_res.is_ok() {
+                self.overlay_blt_failures = 0;
+                Ok(())
+            } else {
+                // Safe fallback: if a GPU driver rejects 2-stream alpha VideoProcessorBlt,
+                // IMMEDIATELY render Stream 0 (gameplay) alone so video NEVER freezes on Desktop!
+                self.overlay_blt_failures = self.overlay_blt_failures.saturating_add(1);
+                if self.overlay_blt_failures >= 3 {
+                    self.overlay_blt_supported = false;
+                }
+                let mut single = [D3D11_VIDEO_PROCESSOR_STREAM {
+                    Enable: true.into(),
+                    OutputIndex: 0,
+                    InputFrameOrField: 0,
+                    PastFrames: 0,
+                    FutureFrames: 0,
+                    ppPastSurfaces: std::ptr::null_mut(),
+                    pInputSurface: std::mem::ManuallyDrop::new(Some(in_view_fallback)),
+                    ppFutureSurfaces: std::ptr::null_mut(),
+                    ppPastSurfacesRight: std::ptr::null_mut(),
+                    pInputSurfaceRight: std::mem::ManuallyDrop::new(None),
+                    ppFutureSurfacesRight: std::ptr::null_mut(),
+                }];
+                let res = self.video_context.VideoProcessorBlt(vp, out_view, 0, &single);
+                std::mem::ManuallyDrop::drop(&mut single[0].pInputSurface);
+                res
+            }
         } else {
             let mut streams = [D3D11_VIDEO_PROCESSOR_STREAM {
                 Enable: true.into(),
@@ -578,6 +733,28 @@ impl NativeGpuCapture {
         sample_killfeed_roi: bool,
         overlay: Option<&OverlayFrameRef<'_>>,
     ) -> Result<(Option<ID3D11Texture2D>, Option<KillfeedRoiFrame>), String> {
+        // Periodic 1.5s display-topology health check: catches Device Manager "Disable Monitor"
+        // (True Stretch) or Main Display switches even if DXGI hasn't fired ACCESS_LOST yet!
+        if self.duplication.is_some()
+            && self.last_health_check.elapsed() >= Duration::from_millis(1500)
+        {
+            self.last_health_check = Instant::now();
+            let output_stale = unsafe {
+                match self.output1.GetDesc() {
+                    Ok(d) => {
+                        let r = d.DesktopCoordinates;
+                        let is_primary =
+                            r.left <= 0 && r.right > 0 && r.top <= 0 && r.bottom > 0;
+                        !d.AttachedToDesktop.as_bool() || !is_primary
+                    }
+                    Err(_) => true,
+                }
+            };
+            if output_stale {
+                self.duplication = None;
+            }
+        }
+
         if self.duplication.is_none() {
             if self.ensure_duplication().is_err() {
                 return Ok((
@@ -735,6 +912,15 @@ mod tests {
     use crate::input_overlay::InputOverlayState;
     use crate::overlay_renderer::{D2dOverlayRenderer, OverlayRenderSpec};
     use crate::settings::AppSettings;
+
+    #[test]
+    fn primary_monitor_scoring_prefers_attached_primary_over_secondary() {
+        let primary = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let secondary = RECT { left: 1920, top: 0, right: 3840, bottom: 1080 };
+        assert_eq!(score_output_rect(false, primary, true), -1);
+        assert!(score_output_rect(true, primary, false) > score_output_rect(true, secondary, true));
+        assert!(score_output_rect(true, primary, true) > score_output_rect(true, primary, false));
+    }
 
     fn write_bgra_bmp(path: &str, w: u32, h: u32, bgra: &[u8]) {
         // Composite onto dark slate background so BMP preview shows real game-like look

@@ -333,6 +333,34 @@ impl ReplayRecorder {
             let mut last_log_poll = Instant::now();
 
             while want_v.load(Ordering::Relaxed) {
+                // Seamless GPU/display hot-recovery if Windows moved the primary monitor to another GPU
+                // (e.g. NVIDIA Advanced Optimus / MUX Switch) or reset the device after Disable Monitor!
+                if capture.needs_full_recreate {
+                    overlay_renderer = None;
+                    thread::sleep(Duration::from_millis(250));
+                    if let Ok(new_cap) =
+                        NativeGpuCapture::new(out_w, out_h, settings_v.stretch_to_16_9)
+                    {
+                        if let Ok(new_enc) = NativeVideoEncoder::new(
+                            &new_cap.device,
+                            out_w,
+                            out_h,
+                            fps,
+                            settings_v.bitrate_mbps,
+                            &settings_v.encoder,
+                        ) {
+                            *enc_name_arc.lock() = Some(new_enc.encoder_name.clone());
+                            overlay_renderer = D2dOverlayRenderer::new(&new_cap.device).ok();
+                            capture = new_cap;
+                            encoder = new_enc;
+                        }
+                    }
+                    if capture.needs_full_recreate {
+                        thread::sleep(Duration::from_millis(200));
+                        continue;
+                    }
+                }
+
                 // Sample the tiny top-right killfeed ROI at ~6.6Hz ONLY when Valorant Auto-Clip is active
                 let cfg_now = live_cfg_arc.lock().clone();
                 let is_valorant_active = active_game_arc
