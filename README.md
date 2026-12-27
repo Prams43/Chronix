@@ -37,12 +37,12 @@
 
 ## Download &amp; Install
 
-Grab the latest Windows 10/11 (64-bit) build from [**GitHub Releases**](https://github.com/Prams43/Chronix/releases/latest):
+Grab the latest Windows 10/11 (64-bit) build from [**GitHub Releases (v0.2.0)**](https://github.com/Prams43/Chronix/releases/latest):
 
-| Package | Best For |
-| --- | --- |
-| **Windows Installer (`Chronix-0.2.0-Setup.exe`)** | Recommended: adds Start Menu shortcut, Desktop shortcut, Uninstaller, and auto-closes older versions on upgrade |
-| **Portable Executable (`Chronix.exe`)** | Zero installation: double-click and run anywhere |
+| Package | Direct Download | Best For |
+| --- | --- | --- |
+| **Windows Installer** | [`Chronix-0.2.0-Setup.exe`](https://github.com/Prams43/Chronix/releases/download/v0.2.0/Chronix-0.2.0-Setup.exe) | Recommended: Start Menu + Desktop shortcuts, Uninstaller, and auto-closes older versions on upgrade |
+| **Portable Executable** | [`Chronix.exe`](https://github.com/Prams43/Chronix/releases/download/v0.2.0/Chronix.exe) | Zero installation: double-click and run anywhere |
 
 > **Note on Windows SmartScreen:** Because this open-source binary is not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info**, then **Run anyway** (or build directly from source below).
 
@@ -88,12 +88,17 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
   - Passively detects kills from GPU-cropped top-right killfeed pixels (zero DLL injection, zero process memory reading).
   - **Match Highlight Reel Mode:** Automatically stitches every kill from a Deathmatch or Competitive match into **one combined highlight MP4** when the match ends, or saves each kill individually.
 - **Zero-RAM Gaming Mode (System Tray):** Closing the window destroys the WebView2 UI process completely while the lightweight Rust recorder stays active in the background.
-- **Built-in Clips Library &amp; Quick Editor:** Play clips, perform lossless trims, compress under 10 MB for Discord, export 9:16 vertical videos for TikTok/Reels/Shorts, toggle **Recycle Bin vs Permanent delete**, and manage clips fast with multi-select (`Select all` + `Shift+Click`), batch delete, and delete all.
+- **Built-in Clips Library, Quick Editor &amp; Recycle Bin Safety:**
+  - Play clips, perform lossless trims, compress under 10 MB for Discord, and export 9:16 vertical videos for TikTok/Reels/Shorts.
+  - **Recycle Bin vs Permanent Delete Toggle:** Safely move deleted clips to the Windows Recycle Bin by default (via native Win32 Shell `SHFileOperationW`), or flip the toggle on for instant permanent deletion.
+  - Fast batch management with multi-select (`Select all` + `Shift+Click`), **Move to Recycle Bin / Delete permanently**, and **Recycle all / Delete all**.
 
 <details>
-<summary>More screenshots</summary>
+<summary>More screenshots (Overlay, Clips, Auto-Clip, Hotkeys)</summary>
 
-![Chronix Live Input Overlay](assets/chronix-overlay.png)
+![Chronix GPU Input Overlay 10x10 Mix and Match](assets/chronix-overlay.png)
+
+![Chronix Clips Library &amp; Recycle Bin Toggle](assets/chronix-clips.png)
 
 ![Chronix VALORANT Auto-Clip](assets/chronix-autoclip.png)
 
