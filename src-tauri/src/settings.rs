@@ -312,11 +312,11 @@ impl AppSettings {
             "chronix-crimson",
             "minimal-ghost",
             "arcade-contrast",
-            "arctic-white",
-            "carbon-mech",
-            "stealth-outline",
-            "obsidian-gold",
-            "cyber-ice",
+            "atk-f1",
+            "scyrox",
+            "wlmouse",
+            "razer",
+            "superlight",
         ];
         const VALID_MOUSE_STYLES: &[&str] = &[
             "tapered-wire",
@@ -324,12 +324,30 @@ impl AppSettings {
             "chronix-taper",
             "ghost-ergo",
             "arcade-lr",
-            "arctic-pro",
-            "sym-pro",
-            "stealth-wire",
-            "gold-taper",
-            "ice-ergo",
+            "atk-f1",
+            "scyrox",
+            "wlmouse",
+            "razer",
+            "superlight",
         ];
+
+        // Smooth migration from legacy style names to new brand styles
+        self.overlay_keyboard_style = match self.overlay_keyboard_style.as_str() {
+            "arctic-white" => "atk-f1".to_string(),
+            "stealth-outline" => "scyrox".to_string(),
+            "obsidian-gold" => "wlmouse".to_string(),
+            "carbon-mech" => "razer".to_string(),
+            "cyber-ice" => "superlight".to_string(),
+            other => other.to_string(),
+        };
+        self.overlay_mouse_style = match self.overlay_mouse_style.as_str() {
+            "arctic-pro" => "atk-f1".to_string(),
+            "stealth-wire" => "scyrox".to_string(),
+            "gold-taper" => "wlmouse".to_string(),
+            "ice-ergo" => "razer".to_string(),
+            "sym-pro" => "superlight".to_string(),
+            other => other.to_string(),
+        };
 
         // Smooth migration from legacy combined `overlay_style` if separate styles are missing
         if self.overlay_keyboard_style.is_empty() {

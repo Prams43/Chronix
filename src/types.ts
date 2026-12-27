@@ -7,11 +7,11 @@ export type OverlayKeyboardStyleId =
   | "chronix-crimson"
   | "minimal-ghost"
   | "arcade-contrast"
-  | "arctic-white"
-  | "carbon-mech"
-  | "stealth-outline"
-  | "obsidian-gold"
-  | "cyber-ice";
+  | "atk-f1"
+  | "scyrox"
+  | "wlmouse"
+  | "razer"
+  | "superlight";
 
 export type OverlayMouseStyleId =
   | "tapered-wire"
@@ -19,11 +19,11 @@ export type OverlayMouseStyleId =
   | "chronix-taper"
   | "ghost-ergo"
   | "arcade-lr"
-  | "arctic-pro"
-  | "sym-pro"
-  | "stealth-wire"
-  | "gold-taper"
-  | "ice-ergo";
+  | "atk-f1"
+  | "scyrox"
+  | "wlmouse"
+  | "razer"
+  | "superlight";
 
 export type OverlayStyleId = OverlayKeyboardStyleId;
 

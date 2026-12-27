@@ -800,13 +800,11 @@ mod tests {
         // Dump visual verification BMPs for mix-and-match pairs (including fixed Slant Wire & ALL CAPS Tactile 3D)
         let scratch_dir = r"C:\Users\najwa\.gemini\antigravity\brain\40ab69cc-cfdb-4fcd-a8b2-069435112079\scratch";
         let pairs = [
-            ("slant-wire", "tapered-wire", "pair1_slant_taper"),
-            ("tactile-3d", "ergo-3d", "pair2_tactile_ergo"),
-            ("arctic-white", "arctic-pro", "pair3_arctic"),
-            ("carbon-mech", "sym-pro", "pair4_carbon_sym"),
-            ("obsidian-gold", "gold-taper", "pair5_gold"),
-            ("cyber-ice", "ice-ergo", "pair6_cyber_ice"),
-            ("stealth-outline", "stealth-wire", "pair7_stealth"),
+            ("atk-f1", "atk-f1", "brand1_atk_f1"),
+            ("scyrox", "scyrox", "brand2_scyrox"),
+            ("wlmouse", "wlmouse", "brand3_wlmouse"),
+            ("razer", "razer", "brand4_razer"),
+            ("superlight", "superlight", "brand5_superlight"),
         ];
         for (kb, ms, name) in pairs {
             let mut s = AppSettings::default();

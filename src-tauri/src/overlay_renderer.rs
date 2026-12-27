@@ -1,6 +1,7 @@
 //! 100% Native GPU-Accelerated Direct2D + DirectWrite Input Overlay Renderer.
 //!
-//! Supports independent mix-and-match customization across 10 Keyboard Styles and 10 Mouse Styles.
+//! Supports independent mix-and-match customization across 10 Keyboard Styles and 10 Mouse Styles:
+//! 5 Chronix Studio originals + 5 Pro Esports Brand Editions (ATK F1, Scyrox, WLMouse, Razer, Superlight).
 //! All keyboard legends use crisp upright ALL CAPS typography (`Bahnschrift` & `Segoe UI`).
 //! Renders directly onto an `ID3D11Texture2D` on the GPU with zero window on the player's screen.
 
@@ -194,23 +195,21 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-struct MousePalette {
-    fill_idle: D2D1_COLOR_F,
-    stroke_idle: D2D1_COLOR_F,
-    active_fill: D2D1_COLOR_F,
-    active_stroke: D2D1_COLOR_F,
+fn is_modifier_bit(bit: u8) -> bool {
+    matches!(bit, 6 | 12 | 18 | 24 | 25 | 26)
+}
+
+fn is_wasd_bit(bit: u8) -> bool {
+    matches!(bit, 8 | 13 | 14 | 15)
+}
+
+struct RadarStyle {
+    ring: D2D1_COLOR_F,
     accent: D2D1_COLOR_F,
-    radar_ring: D2D1_COLOR_F,
     dot_idle: D2D1_COLOR_F,
-    wheel_idle: D2D1_COLOR_F,
-    wheel_well: D2D1_COLOR_F,
-    stroke_w: f32,
+    active_stroke: D2D1_COLOR_F,
     bold_ring: bool,
     crosshair: bool,
-    lr_labels: bool,
-    transparent_body: bool,
-    light_shell: bool,
-    text_color: D2D1_COLOR_F,
 }
 
 /// GPU-resident Direct2D + DirectWrite overlay renderer bound directly to our D3D11 device.
@@ -293,7 +292,7 @@ impl D2dOverlayRenderer {
         } else {
             0.0
         };
-        let mouse_w = if spec.show_mouse { 142.0 } else { 0.0 };
+        let mouse_w = if spec.show_mouse { 144.0 } else { 0.0 };
         let gap = if spec.show_keyboard && spec.show_mouse {
             22.0
         } else {
@@ -491,7 +490,7 @@ impl D2dOverlayRenderer {
                 PCWSTR(fam_w.as_ptr()),
                 None,
                 weight,
-                DWRITE_FONT_STYLE_NORMAL, // Always upright so skewed styles never double-slant!
+                DWRITE_FONT_STYLE_NORMAL,
                 stretch,
                 size,
                 PCWSTR(loc_w.as_ptr()),
@@ -535,7 +534,7 @@ impl D2dOverlayRenderer {
     }
 
     // -----------------------------------------------------------------------
-    // 10 DISTINCT KEYBOARD STYLES (ALL CAPS, ZERO DOUBLE-SLANT)
+    // 10 KEYBOARD STYLES (5 CHRONIX ORIGINALS + 5 PRO BRAND EDITIONS, ALL CAPS)
     // -----------------------------------------------------------------------
     unsafe fn draw_keyboard(
         &self,
@@ -563,7 +562,6 @@ impl D2dOverlayRenderer {
 
         let (fmt_single, fmt_word) = match kb {
             "slant-wire" => (
-                // Upright condensed Bahnschrift inside clean ~8.5 deg skew (no double-slant!)
                 self.make_font(
                     "Bahnschrift",
                     20.5 * s,
@@ -577,21 +575,21 @@ impl D2dOverlayRenderer {
                     DWRITE_FONT_STRETCH_CONDENSED,
                 ),
             ),
-            "tactile-3d" | "arctic-white" => (
+            "tactile-3d" | "atk-f1" | "scyrox" | "superlight" => (
                 self.make_font(
                     "Segoe UI",
-                    16.0 * s,
+                    15.8 * s,
                     DWRITE_FONT_WEIGHT_BOLD,
                     DWRITE_FONT_STRETCH_NORMAL,
                 ),
                 self.make_font(
                     "Segoe UI",
-                    11.5 * s,
+                    11.2 * s,
                     DWRITE_FONT_WEIGHT_BOLD,
                     DWRITE_FONT_STRETCH_NORMAL,
                 ),
             ),
-            "minimal-ghost" | "stealth-outline" => (
+            "minimal-ghost" => (
                 self.make_font(
                     "Segoe UI",
                     15.0 * s,
@@ -608,13 +606,13 @@ impl D2dOverlayRenderer {
             _ => (
                 self.make_font(
                     "Bahnschrift",
-                    17.5 * s,
+                    17.2 * s,
                     DWRITE_FONT_WEIGHT_BOLD,
                     DWRITE_FONT_STRETCH_NORMAL,
                 ),
                 self.make_font(
                     "Bahnschrift",
-                    12.0 * s,
+                    11.8 * s,
                     DWRITE_FONT_WEIGHT_SEMI_BOLD,
                     DWRITE_FONT_STRETCH_NORMAL,
                 ),
@@ -632,7 +630,7 @@ impl D2dOverlayRenderer {
                 x += key.offset_u * unit;
                 let w = key.width_u * unit + (key.width_u - 1.0) * gap;
                 let active = (state.keys_mask & (1u32 << key.bit)) != 0;
-                let label = key.label; // Already ALL CAPS
+                let label = key.label;
                 let fmt_opt = if label.len() > 2 {
                     fmt_word.as_ref()
                 } else {
@@ -640,8 +638,8 @@ impl D2dOverlayRenderer {
                 };
 
                 match kb {
+                    // 1. Slant Wire (Original)
                     "slant-wire" => {
-                        // Clean subtle ~8.5 deg skew with UPRIGHT condensed ALL CAPS font
                         let cy = y + key_h * 0.5;
                         let skew = Matrix3x2 {
                             M11: 1.0,
@@ -653,12 +651,7 @@ impl D2dOverlayRenderer {
                         };
                         self.ctx.SetTransform(&skew);
                         let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
                             radiusX: 4.5 * s,
                             radiusY: 4.5 * s,
                         };
@@ -674,31 +667,19 @@ impl D2dOverlayRenderer {
                         } else {
                             rgba(248, 249, 252, 0.96 * op)
                         }) {
-                            self.ctx.DrawRoundedRectangle(
-                                &rr,
-                                &stroke,
-                                2.1 * s,
-                                Some(&self.stroke_round),
-                            );
+                            self.ctx.DrawRoundedRectangle(&rr, &stroke, 2.1 * s, Some(&self.stroke_round));
                         }
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(255, 255, 255, op)))
-                        {
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(rgba(255, 255, 255, op))) {
                             self.draw_centered_text(label, rr.rect, fmt, &tb);
                         }
                         self.ctx.SetTransform(&Matrix3x2::identity());
                     }
 
+                    // 2. Tactile 3D (Original)
                     "tactile-3d" => {
-                        // Sculpted 3D dark mechanical keycaps, ALL CAPS
                         let press_y = if active { 2.0 * s } else { 0.0 };
                         let outer_rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
                             radiusX: 6.0 * s,
                             radiusY: 6.0 * s,
                         };
@@ -747,276 +728,15 @@ impl D2dOverlayRenderer {
                         }) {
                             self.ctx.DrawRoundedRectangle(&inner_rr, &rim, 1.0 * s, None);
                         }
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(245, 246, 250, op)))
-                        {
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(rgba(245, 246, 250, op))) {
                             self.draw_centered_text(label, inner_rect, fmt, &tb);
                         }
                     }
 
-                    "arctic-white" => {
-                        // Crisp matte white/silver 3D keycaps with dark legends & crimson active
-                        let press_y = if active { 2.0 * s } else { 0.0 };
-                        let outer_rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
-                            radiusX: 6.0 * s,
-                            radiusY: 6.0 * s,
-                        };
-                        if let Some(housing) = self.solid(rgba(168, 174, 188, 0.96 * op)) {
-                            self.ctx.FillRoundedRectangle(&outer_rr, &housing);
-                        }
-                        let inner_rect = D2D_RECT_F {
-                            left: x + 2.8 * s,
-                            top: y + 2.0 * s + press_y,
-                            right: x + w - 2.8 * s,
-                            bottom: y + key_h - (5.0 * s - press_y).max(2.0 * s),
-                        };
-                        let inner_rr = D2D1_ROUNDED_RECT {
-                            rect: inner_rect,
-                            radiusX: 4.5 * s,
-                            radiusY: 4.5 * s,
-                        };
-                        let grad = if active {
-                            self.linear_grad(
-                                pt(x, inner_rect.top),
-                                pt(x, inner_rect.bottom),
-                                &[
-                                    (0.0, rgba(239, 68, 68, op)),
-                                    (1.0, rgba(185, 28, 28, op)),
-                                ],
-                            )
-                        } else {
-                            self.linear_grad(
-                                pt(x, inner_rect.top),
-                                pt(x, inner_rect.bottom),
-                                &[
-                                    (0.0, rgba(252, 253, 255, 0.98 * op)),
-                                    (1.0, rgba(226, 230, 238, 0.98 * op)),
-                                ],
-                            )
-                        };
-                        if let Some(g) = grad {
-                            self.ctx.FillRoundedRectangle(&inner_rr, &g);
-                        }
-                        if let Some(rim) = self.solid(if active {
-                            rgba(255, 210, 210, 0.8 * op)
-                        } else {
-                            rgba(255, 255, 255, 0.9 * op)
-                        }) {
-                            self.ctx.DrawRoundedRectangle(&inner_rr, &rim, 1.0 * s, None);
-                        }
-                        let txt_col = if active {
-                            rgba(255, 255, 255, op)
-                        } else {
-                            rgba(20, 23, 30, op)
-                        };
-                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
-                            self.draw_centered_text(label, inner_rect, fmt, &tb);
-                        }
-                    }
-
-                    "carbon-mech" => {
-                        // Chamfered angular tactical carbon keycaps with top crimson LED accent bar
-                        let ch = 5.5 * s;
-                        if let Some(geo) = self.build_path(|sink| {
-                            sink.BeginFigure(pt(x + ch, y), D2D1_FIGURE_BEGIN_FILLED);
-                            sink.AddLine(pt(x + w - ch, y));
-                            sink.AddLine(pt(x + w, y + ch));
-                            sink.AddLine(pt(x + w, y + key_h - ch));
-                            sink.AddLine(pt(x + w - ch, y + key_h));
-                            sink.AddLine(pt(x + ch, y + key_h));
-                            sink.AddLine(pt(x, y + key_h - ch));
-                            sink.AddLine(pt(x, y + ch));
-                            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
-                        }) {
-                            if let Some(fill) = self.solid(if active {
-                                rgba(210, 34, 34, 0.95 * op)
-                            } else {
-                                rgba(18, 20, 26, 0.92 * op)
-                            }) {
-                                self.ctx.FillGeometry(&geo, &fill, None);
-                            }
-                            if let Some(st) = self.solid(if active {
-                                rgba(255, 190, 190, op)
-                            } else {
-                                rgba(72, 78, 94, 0.95 * op)
-                            }) {
-                                self.ctx.DrawGeometry(&geo, &st, 1.5 * s, None);
-                            }
-                        }
-                        // Top tactical LED bar inside each key
-                        let bar_rect = D2D_RECT_F {
-                            left: x + 8.0 * s,
-                            top: y + 3.2 * s,
-                            right: x + w - 8.0 * s,
-                            bottom: y + 5.6 * s,
-                        };
-                        if let Some(led) = self.solid(if active {
-                            rgba(255, 255, 255, 0.95 * op)
-                        } else {
-                            rgba(220, 38, 38, 0.78 * op)
-                        }) {
-                            self.ctx.FillRectangle(&bar_rect, &led);
-                        }
-                        let text_rect = D2D_RECT_F {
-                            left: x,
-                            top: y + 3.0 * s,
-                            right: x + w,
-                            bottom: y + key_h,
-                        };
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(244, 246, 250, op)))
-                        {
-                            self.draw_centered_text(label, text_rect, fmt, &tb);
-                        }
-                    }
-
-                    "stealth-outline" => {
-                        // Zero-fill transparent interior with crisp white outline only
-                        let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
-                            radiusX: 5.5 * s,
-                            radiusY: 5.5 * s,
-                        };
-                        if active {
-                            if let Some(fill) = self.solid(rgba(220, 38, 38, 0.88 * op)) {
-                                self.ctx.FillRoundedRectangle(&rr, &fill);
-                            }
-                        }
-                        if let Some(st) = self.solid(if active {
-                            rgba(255, 210, 210, op)
-                        } else {
-                            rgba(245, 247, 252, 0.86 * op)
-                        }) {
-                            self.ctx.DrawRoundedRectangle(&rr, &st, 1.6 * s, None);
-                        }
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(255, 255, 255, op)))
-                        {
-                            self.draw_centered_text(label, rr.rect, fmt, &tb);
-                        }
-                    }
-
-                    "obsidian-gold" => {
-                        // Deep matte black keycaps with championship gold border & active highlight
-                        let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
-                            radiusX: 6.0 * s,
-                            radiusY: 6.0 * s,
-                        };
-                        let grad = if active {
-                            self.linear_grad(
-                                pt(x, y),
-                                pt(x, y + key_h),
-                                &[
-                                    (0.0, rgba(245, 190, 56, 0.98 * op)),
-                                    (1.0, rgba(196, 134, 22, 0.98 * op)),
-                                ],
-                            )
-                        } else {
-                            self.linear_grad(
-                                pt(x, y),
-                                pt(x, y + key_h),
-                                &[
-                                    (0.0, rgba(24, 22, 19, 0.94 * op)),
-                                    (1.0, rgba(12, 11, 10, 0.96 * op)),
-                                ],
-                            )
-                        };
-                        if let Some(g) = grad {
-                            self.ctx.FillRoundedRectangle(&rr, &g);
-                        }
-                        if let Some(st) = self.solid(if active {
-                            rgba(255, 240, 192, op)
-                        } else {
-                            rgba(218, 168, 62, 0.72 * op)
-                        }) {
-                            self.ctx.DrawRoundedRectangle(&rr, &st, 1.6 * s, None);
-                        }
-                        let txt_col = if active {
-                            rgba(16, 14, 10, op)
-                        } else {
-                            rgba(246, 232, 198, op)
-                        };
-                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
-                            self.draw_centered_text(label, rr.rect, fmt, &tb);
-                        }
-                    }
-
-                    "cyber-ice" => {
-                        // Cool deep slate keycaps with crisp ice-cyan outline & active highlight
-                        let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
-                            radiusX: 6.0 * s,
-                            radiusY: 6.0 * s,
-                        };
-                        let grad = if active {
-                            self.linear_grad(
-                                pt(x, y),
-                                pt(x, y + key_h),
-                                &[
-                                    (0.0, rgba(56, 189, 248, 0.96 * op)),
-                                    (1.0, rgba(2, 132, 199, 0.96 * op)),
-                                ],
-                            )
-                        } else {
-                            self.linear_grad(
-                                pt(x, y),
-                                pt(x, y + key_h),
-                                &[
-                                    (0.0, rgba(18, 28, 42, 0.90 * op)),
-                                    (1.0, rgba(10, 17, 28, 0.94 * op)),
-                                ],
-                            )
-                        };
-                        if let Some(g) = grad {
-                            self.ctx.FillRoundedRectangle(&rr, &g);
-                        }
-                        if let Some(st) = self.solid(if active {
-                            rgba(224, 246, 255, op)
-                        } else {
-                            rgba(56, 189, 248, 0.65 * op)
-                        }) {
-                            self.ctx.DrawRoundedRectangle(&rr, &st, 1.5 * s, None);
-                        }
-                        let txt_col = if active {
-                            rgba(8, 18, 28, op)
-                        } else {
-                            rgba(224, 244, 255, op)
-                        };
-                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
-                            self.draw_centered_text(label, rr.rect, fmt, &tb);
-                        }
-                    }
-
+                    // 3. Chronix Crimson (Original)
                     "chronix-crimson" => {
                         let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
                             radiusX: 7.5 * s,
                             radiusY: 7.5 * s,
                         };
@@ -1049,21 +769,15 @@ impl D2dOverlayRenderer {
                         }) {
                             self.ctx.DrawRoundedRectangle(&rr, &stroke, 1.3 * s, None);
                         }
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(248, 249, 252, op)))
-                        {
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(rgba(248, 249, 252, op))) {
                             self.draw_centered_text(label, rr.rect, fmt, &tb);
                         }
                     }
 
+                    // 4. Minimal Ghost (Original)
                     "minimal-ghost" => {
                         let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
                             radiusX: 9.0 * s,
                             radiusY: 9.0 * s,
                         };
@@ -1093,15 +807,10 @@ impl D2dOverlayRenderer {
                         }
                     }
 
-                    _ => {
-                        // arcade-contrast
+                    // 5. Arcade Contrast (Original)
+                    "arcade-contrast" => {
                         let rr = D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: x,
-                                top: y,
-                                right: x + w,
-                                bottom: y + key_h,
-                            },
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
                             radiusX: 4.5 * s,
                             radiusY: 4.5 * s,
                         };
@@ -1119,10 +828,318 @@ impl D2dOverlayRenderer {
                         }) {
                             self.ctx.DrawRoundedRectangle(&rr, &stroke, 2.0 * s, None);
                         }
-                        if let (Some(fmt), Some(tb)) =
-                            (fmt_opt, self.solid(rgba(255, 255, 255, op)))
-                        {
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(rgba(255, 255, 255, op))) {
                             self.draw_centered_text(label, rr.rect, fmt, &tb);
+                        }
+                    }
+
+                    // 6. ATK F1 / ATK68 HE Edition (Pearl White alphas + Matte Black modifiers + sharp crimson press)
+                    "atk-f1" => {
+                        let is_mod = is_modifier_bit(key.bit);
+                        let press_y = if active { 2.0 * s } else { 0.0 };
+                        let outer_rr = D2D1_ROUNDED_RECT {
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
+                            radiusX: 5.5 * s,
+                            radiusY: 5.5 * s,
+                        };
+                        let housing_col = if is_mod {
+                            rgba(14, 15, 19, 0.98 * op)
+                        } else {
+                            rgba(182, 187, 198, 0.96 * op)
+                        };
+                        if let Some(h) = self.solid(housing_col) {
+                            self.ctx.FillRoundedRectangle(&outer_rr, &h);
+                        }
+                        let inner_rect = D2D_RECT_F {
+                            left: x + 2.6 * s,
+                            top: y + 2.0 * s + press_y,
+                            right: x + w - 2.6 * s,
+                            bottom: y + key_h - (4.8 * s - press_y).max(2.0 * s),
+                        };
+                        let inner_rr = D2D1_ROUNDED_RECT {
+                            rect: inner_rect,
+                            radiusX: 4.0 * s,
+                            radiusY: 4.0 * s,
+                        };
+                        let grad = if active {
+                            self.linear_grad(
+                                pt(x, inner_rect.top),
+                                pt(x, inner_rect.bottom),
+                                &[
+                                    (0.0, rgba(244, 63, 94, op)),
+                                    (1.0, rgba(200, 26, 48, op)),
+                                ],
+                            )
+                        } else if is_mod {
+                            self.linear_grad(
+                                pt(x, inner_rect.top),
+                                pt(x, inner_rect.bottom),
+                                &[
+                                    (0.0, rgba(44, 47, 56, 0.98 * op)),
+                                    (1.0, rgba(24, 26, 32, 0.98 * op)),
+                                ],
+                            )
+                        } else {
+                            self.linear_grad(
+                                pt(x, inner_rect.top),
+                                pt(x, inner_rect.bottom),
+                                &[
+                                    (0.0, rgba(252, 253, 255, 0.99 * op)),
+                                    (1.0, rgba(232, 236, 242, 0.99 * op)),
+                                ],
+                            )
+                        };
+                        if let Some(g) = grad {
+                            self.ctx.FillRoundedRectangle(&inner_rr, &g);
+                        }
+                        let txt_col = if active || is_mod {
+                            rgba(250, 251, 254, op)
+                        } else {
+                            rgba(20, 22, 28, op)
+                        };
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
+                            self.draw_centered_text(label, inner_rect, fmt, &tb);
+                        }
+                    }
+
+                    // 7. Scyrox Pro Edition (Clean Matte White + Scyrox Electric Yellow WASD & active press)
+                    "scyrox" => {
+                        let is_wasd = is_wasd_bit(key.bit);
+                        let press_y = if active { 2.0 * s } else { 0.0 };
+                        let outer_rr = D2D1_ROUNDED_RECT {
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
+                            radiusX: 6.0 * s,
+                            radiusY: 6.0 * s,
+                        };
+                        if let Some(h) = self.solid(rgba(22, 24, 30, 0.96 * op)) {
+                            self.ctx.FillRoundedRectangle(&outer_rr, &h);
+                        }
+                        let inner_rect = D2D_RECT_F {
+                            left: x + 2.6 * s,
+                            top: y + 2.0 * s + press_y,
+                            right: x + w - 2.6 * s,
+                            bottom: y + key_h - (4.8 * s - press_y).max(2.0 * s),
+                        };
+                        let inner_rr = D2D1_ROUNDED_RECT {
+                            rect: inner_rect,
+                            radiusX: 4.5 * s,
+                            radiusY: 4.5 * s,
+                        };
+                        let fill_col = if active {
+                            rgba(250, 204, 21, 0.98 * op) // Scyrox Electric Yellow
+                        } else if is_wasd {
+                            rgba(254, 243, 199, 0.98 * op) // Soft warm yellow highlight on WASD
+                        } else {
+                            rgba(244, 245, 248, 0.98 * op)
+                        };
+                        if let Some(f) = self.solid(fill_col) {
+                            self.ctx.FillRoundedRectangle(&inner_rr, &f);
+                        }
+                        if is_wasd && !active {
+                            if let Some(st) = self.solid(rgba(234, 179, 8, 0.95 * op)) {
+                                self.ctx.DrawRoundedRectangle(&inner_rr, &st, 1.5 * s, None);
+                            }
+                        }
+                        let txt_col = rgba(16, 18, 24, op);
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
+                            self.draw_centered_text(label, inner_rect, fmt, &tb);
+                        }
+                    }
+
+                    // 8. WLMouse Beast Magnesium Edition (Chamfered Black Magnesium + Metallic Gold cutout trim)
+                    "wlmouse" => {
+                        let ch = 6.0 * s;
+                        if let Some(geo) = self.build_path(|sink| {
+                            sink.BeginFigure(pt(x + ch, y), D2D1_FIGURE_BEGIN_FILLED);
+                            sink.AddLine(pt(x + w - ch, y));
+                            sink.AddLine(pt(x + w, y + ch));
+                            sink.AddLine(pt(x + w, y + key_h - ch));
+                            sink.AddLine(pt(x + w - ch, y + key_h));
+                            sink.AddLine(pt(x + ch, y + key_h));
+                            sink.AddLine(pt(x, y + key_h - ch));
+                            sink.AddLine(pt(x, y + ch));
+                            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        }) {
+                            let grad = if active {
+                                self.linear_grad(
+                                    pt(x, y),
+                                    pt(x, y + key_h),
+                                    &[
+                                        (0.0, rgba(242, 198, 78, 0.98 * op)),
+                                        (1.0, rgba(196, 144, 34, 0.98 * op)),
+                                    ],
+                                )
+                            } else {
+                                self.linear_grad(
+                                    pt(x, y),
+                                    pt(x, y + key_h),
+                                    &[
+                                        (0.0, rgba(32, 32, 36, 0.96 * op)),
+                                        (1.0, rgba(14, 14, 16, 0.98 * op)),
+                                    ],
+                                )
+                            };
+                            if let Some(g) = grad {
+                                self.ctx.FillGeometry(&geo, &g, None);
+                            }
+                            if let Some(st) = self.solid(if active {
+                                rgba(255, 242, 198, op)
+                            } else {
+                                rgba(212, 168, 66, 0.78 * op)
+                            }) {
+                                self.ctx.DrawGeometry(&geo, &st, 1.5 * s, None);
+                            }
+                        }
+                        // Signature tiny gold triangle notch at top-center (Beast X DNA)
+                        if let Some(tri) = self.build_path(|sink| {
+                            let cx = x + w * 0.5;
+                            sink.BeginFigure(pt(cx - 4.0 * s, y + 2.4 * s), D2D1_FIGURE_BEGIN_FILLED);
+                            sink.AddLine(pt(cx + 4.0 * s, y + 2.4 * s));
+                            sink.AddLine(pt(cx, y + 6.4 * s));
+                            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                        }) {
+                            if let Some(tb) = self.solid(if active {
+                                rgba(20, 18, 14, 0.9 * op)
+                            } else {
+                                rgba(224, 178, 72, 0.92 * op)
+                            }) {
+                                self.ctx.FillGeometry(&tri, &tb, None);
+                            }
+                        }
+                        let txt_col = if active {
+                            rgba(16, 14, 10, op)
+                        } else {
+                            rgba(244, 224, 172, op)
+                        };
+                        let text_rect = D2D_RECT_F {
+                            left: x,
+                            top: y + 3.0 * s,
+                            right: x + w,
+                            bottom: y + key_h,
+                        };
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
+                            self.draw_centered_text(label, text_rect, fmt, &tb);
+                        }
+                    }
+
+                    // 9. Razer Huntsman Edition (Matte Stealth Black + Toxic Green #44D62C Chroma backlit legends)
+                    "razer" => {
+                        let rr = D2D1_ROUNDED_RECT {
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
+                            radiusX: 5.0 * s,
+                            radiusY: 5.0 * s,
+                        };
+                        let grad = if active {
+                            self.linear_grad(
+                                pt(x, y),
+                                pt(x, y + key_h),
+                                &[
+                                    (0.0, rgba(78, 232, 52, 0.98 * op)),
+                                    (1.0, rgba(46, 176, 26, 0.98 * op)),
+                                ],
+                            )
+                        } else {
+                            self.linear_grad(
+                                pt(x, y),
+                                pt(x, y + key_h),
+                                &[
+                                    (0.0, rgba(28, 30, 32, 0.96 * op)),
+                                    (1.0, rgba(12, 13, 15, 0.98 * op)),
+                                ],
+                            )
+                        };
+                        if let Some(g) = grad {
+                            self.ctx.FillRoundedRectangle(&rr, &g);
+                        }
+                        if let Some(st) = self.solid(if active {
+                            rgba(216, 255, 206, op)
+                        } else {
+                            rgba(68, 214, 44, 0.45 * op)
+                        }) {
+                            self.ctx.DrawRoundedRectangle(&rr, &st, 1.4 * s, None);
+                        }
+                        // Bottom Chroma green underglow strip
+                        let bar = D2D_RECT_F {
+                            left: x + 6.0 * s,
+                            top: y + key_h - 3.5 * s,
+                            right: x + w - 6.0 * s,
+                            bottom: y + key_h - 1.5 * s,
+                        };
+                        if let Some(glow) = self.solid(if active {
+                            rgba(255, 255, 255, 0.9 * op)
+                        } else {
+                            rgba(68, 214, 44, 0.85 * op)
+                        }) {
+                            self.ctx.FillRectangle(&bar, &glow);
+                        }
+                        let txt_col = if active {
+                            rgba(8, 16, 8, op)
+                        } else {
+                            rgba(82, 235, 58, op)
+                        };
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
+                            self.draw_centered_text(label, rr.rect, fmt, &tb);
+                        }
+                    }
+
+                    // 10. Superlight / G Pro X Edition (Matte Black sculpted keycaps + Logitech G Cyan #00B8FC legends)
+                    _ => {
+                        let press_y = if active { 1.8 * s } else { 0.0 };
+                        let outer_rr = D2D1_ROUNDED_RECT {
+                            rect: D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + key_h },
+                            radiusX: 5.5 * s,
+                            radiusY: 5.5 * s,
+                        };
+                        if let Some(h) = self.solid(rgba(10, 12, 16, 0.98 * op)) {
+                            self.ctx.FillRoundedRectangle(&outer_rr, &h);
+                        }
+                        let inner_rect = D2D_RECT_F {
+                            left: x + 2.4 * s,
+                            top: y + 2.0 * s + press_y,
+                            right: x + w - 2.4 * s,
+                            bottom: y + key_h - (4.6 * s - press_y).max(2.0 * s),
+                        };
+                        let inner_rr = D2D1_ROUNDED_RECT {
+                            rect: inner_rect,
+                            radiusX: 4.5 * s,
+                            radiusY: 4.5 * s,
+                        };
+                        let grad = if active {
+                            self.linear_grad(
+                                pt(x, inner_rect.top),
+                                pt(x, inner_rect.bottom),
+                                &[
+                                    (0.0, rgba(38, 204, 255, 0.98 * op)),
+                                    (1.0, rgba(0, 148, 224, 0.98 * op)),
+                                ],
+                            )
+                        } else {
+                            self.linear_grad(
+                                pt(x, inner_rect.top),
+                                pt(x, inner_rect.bottom),
+                                &[
+                                    (0.0, rgba(36, 39, 46, 0.98 * op)),
+                                    (1.0, rgba(20, 22, 26, 0.98 * op)),
+                                ],
+                            )
+                        };
+                        if let Some(g) = grad {
+                            self.ctx.FillRoundedRectangle(&inner_rr, &g);
+                        }
+                        if let Some(st) = self.solid(if active {
+                            rgba(224, 248, 255, op)
+                        } else {
+                            rgba(0, 184, 252, 0.42 * op)
+                        }) {
+                            self.ctx.DrawRoundedRectangle(&inner_rr, &st, 1.3 * s, None);
+                        }
+                        let txt_col = if active {
+                            rgba(8, 16, 24, op)
+                        } else {
+                            rgba(56, 204, 255, op)
+                        };
+                        if let (Some(fmt), Some(tb)) = (fmt_opt, self.solid(txt_col)) {
+                            self.draw_centered_text(label, inner_rect, fmt, &tb);
                         }
                     }
                 }
@@ -1138,7 +1155,7 @@ impl D2dOverlayRenderer {
     }
 
     // -----------------------------------------------------------------------
-    // 10 DISTINCT MOUSE STYLES ACROSS 3 VECTOR SILHOUETTES (TAPERED / ERGO / SYMMETRICAL)
+    // 10 MOUSE STYLES: 5 ORIGINALS + 5 PRO BRAND SILHOUETTES
     // -----------------------------------------------------------------------
     unsafe fn draw_mouse(
         &self,
@@ -1148,209 +1165,32 @@ impl D2dOverlayRenderer {
         state: &InputOverlayState,
         spec: &OverlayRenderSpec,
     ) {
-        let op = spec.opacity.clamp(0.35, 1.0);
-        let ms = spec.mouse_style.as_str();
-
-        let pal = match ms {
-            "tapered-wire" => MousePalette {
-                fill_idle: rgba(6, 7, 10, 0.82 * op),
-                stroke_idle: rgba(248, 249, 252, 0.96 * op),
-                active_fill: rgba(220, 38, 38, 0.96 * op),
-                active_stroke: rgba(255, 224, 224, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(246, 247, 250, 0.85 * op),
-                dot_idle: rgba(248, 249, 252, op),
-                wheel_idle: rgba(6, 7, 10, 0.82 * op),
-                wheel_well: rgba(6, 7, 10, 0.9 * op),
-                stroke_w: 2.3,
-                bold_ring: false,
-                crosshair: true,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            "chronix-taper" => MousePalette {
-                fill_idle: rgba(20, 22, 28, 0.88 * op),
-                stroke_idle: rgba(235, 240, 248, 0.30 * op),
-                active_fill: rgba(220, 38, 38, 0.96 * op),
-                active_stroke: rgba(252, 165, 165, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(239, 68, 68, 0.78 * op),
-                dot_idle: rgba(248, 249, 252, op),
-                wheel_idle: rgba(26, 28, 35, 0.92 * op),
-                wheel_well: rgba(12, 13, 17, 0.95 * op),
-                stroke_w: 1.6,
-                bold_ring: false,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            "arcade-lr" => MousePalette {
-                fill_idle: rgba(22, 24, 31, 0.95 * op),
-                stroke_idle: rgba(116, 124, 144, 0.96 * op),
-                active_fill: rgba(220, 38, 38, op),
-                active_stroke: rgba(255, 255, 255, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(220, 226, 236, 0.75 * op),
-                dot_idle: rgba(255, 255, 255, op),
-                wheel_idle: rgba(30, 33, 42, 0.95 * op),
-                wheel_well: rgba(12, 13, 17, 0.95 * op),
-                stroke_w: 2.2,
-                bold_ring: false,
-                crosshair: true,
-                lr_labels: true,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            "gold-taper" => MousePalette {
-                fill_idle: rgba(16, 15, 13, 0.94 * op),
-                stroke_idle: rgba(218, 168, 62, 0.85 * op),
-                active_fill: rgba(232, 174, 42, 0.96 * op),
-                active_stroke: rgba(255, 242, 198, op),
-                accent: rgba(245, 192, 66, op),
-                radar_ring: rgba(218, 168, 62, 0.85 * op),
-                dot_idle: rgba(255, 238, 190, op),
-                wheel_idle: rgba(30, 26, 18, 0.96 * op),
-                wheel_well: rgba(10, 9, 8, 0.96 * op),
-                stroke_w: 1.9,
-                bold_ring: false,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 240, 200, op),
-            },
-            "ghost-ergo" => MousePalette {
-                fill_idle: rgba(14, 15, 20, 0.48 * op),
-                stroke_idle: rgba(255, 255, 255, 0.34 * op),
-                active_fill: rgba(220, 38, 38, 0.92 * op),
-                active_stroke: rgba(255, 200, 200, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(255, 255, 255, 0.42 * op),
-                dot_idle: rgba(240, 244, 250, op),
-                wheel_idle: rgba(28, 30, 38, 0.72 * op),
-                wheel_well: rgba(10, 11, 15, 0.65 * op),
-                stroke_w: 1.4,
-                bold_ring: false,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            "stealth-wire" => MousePalette {
-                fill_idle: rgba(0, 0, 0, 0.0),
-                stroke_idle: rgba(246, 248, 252, 0.88 * op),
-                active_fill: rgba(220, 38, 38, 0.88 * op),
-                active_stroke: rgba(255, 215, 215, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(246, 248, 252, 0.72 * op),
-                dot_idle: rgba(255, 255, 255, op),
-                wheel_idle: rgba(0, 0, 0, 0.0),
-                wheel_well: rgba(0, 0, 0, 0.0),
-                stroke_w: 1.8,
-                bold_ring: false,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: true,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            "arctic-pro" => MousePalette {
-                fill_idle: rgba(242, 244, 248, 0.98 * op),
-                stroke_idle: rgba(168, 174, 188, 0.90 * op),
-                active_fill: rgba(220, 38, 38, 0.96 * op),
-                active_stroke: rgba(255, 210, 210, op),
-                accent: rgba(220, 38, 38, op),
-                radar_ring: rgba(26, 30, 40, 0.85 * op),
-                dot_idle: rgba(24, 28, 38, op),
-                wheel_idle: rgba(44, 48, 58, 0.98 * op),
-                wheel_well: rgba(22, 24, 30, 0.95 * op),
-                stroke_w: 1.5,
-                bold_ring: true,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: true,
-                text_color: rgba(24, 28, 38, op),
-            },
-            "ice-ergo" => MousePalette {
-                fill_idle: rgba(16, 26, 40, 0.95 * op),
-                stroke_idle: rgba(56, 189, 248, 0.72 * op),
-                active_fill: rgba(14, 165, 233, 0.96 * op),
-                active_stroke: rgba(224, 246, 255, op),
-                accent: rgba(56, 189, 248, op),
-                radar_ring: rgba(56, 189, 248, 0.90 * op),
-                dot_idle: rgba(224, 246, 255, op),
-                wheel_idle: rgba(24, 42, 64, 0.98 * op),
-                wheel_well: rgba(8, 14, 24, 0.96 * op),
-                stroke_w: 1.6,
-                bold_ring: true,
-                crosshair: false,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(224, 246, 255, op),
-            },
-            "sym-pro" => MousePalette {
-                fill_idle: rgba(26, 28, 35, 0.96 * op),
-                stroke_idle: rgba(245, 247, 252, 0.28 * op),
-                active_fill: rgba(220, 38, 38, 0.96 * op),
-                active_stroke: rgba(255, 215, 215, op),
-                accent: rgba(239, 68, 68, op),
-                radar_ring: rgba(242, 245, 250, 0.86 * op),
-                dot_idle: rgba(255, 255, 255, op),
-                wheel_idle: rgba(42, 46, 56, 0.98 * op),
-                wheel_well: rgba(10, 12, 16, 0.95 * op),
-                stroke_w: 1.5,
-                bold_ring: false,
-                crosshair: true,
-                lr_labels: false,
-                transparent_body: false,
-                light_shell: false,
-                text_color: rgba(255, 255, 255, op),
-            },
-            _ => {
-                // ergo-3d
-                MousePalette {
-                    fill_idle: rgba(38, 42, 50, 0.98 * op),
-                    stroke_idle: rgba(255, 255, 255, 0.16 * op),
-                    active_fill: rgba(220, 38, 38, 0.96 * op),
-                    active_stroke: rgba(255, 210, 210, op),
-                    accent: rgba(239, 68, 68, op),
-                    radar_ring: rgba(246, 247, 250, 0.95 * op),
-                    dot_idle: rgba(248, 249, 252, op),
-                    wheel_idle: rgba(38, 42, 52, 0.98 * op),
-                    wheel_well: rgba(10, 11, 15, 0.95 * op),
-                    stroke_w: 1.4,
-                    bold_ring: true,
-                    crosshair: false,
-                    lr_labels: false,
-                    transparent_body: false,
-                    light_shell: false,
-                    text_color: rgba(255, 255, 255, op),
-                }
+        match spec.mouse_style.as_str() {
+            "tapered-wire" | "chronix-taper" | "arcade-lr" => {
+                self.draw_tapered_mouse(ox, oy, s, state, spec);
             }
-        };
-
-        match ms {
-            "tapered-wire" | "chronix-taper" | "arcade-lr" | "gold-taper" => {
-                self.draw_tapered_mouse(ox, oy, s, state, spec, &pal);
+            "ergo-3d" | "ghost-ergo" => {
+                self.draw_ergonomic_mouse(ox, oy, s, state, spec);
             }
-            "sym-pro" => {
-                self.draw_symmetrical_mouse(ox, oy, s, state, spec, &pal);
+            "atk-f1" => {
+                self.draw_atk_f1_mouse(ox, oy, s, state, spec);
+            }
+            "scyrox" => {
+                self.draw_scyrox_mouse(ox, oy, s, state, spec);
+            }
+            "wlmouse" => {
+                self.draw_wlmouse_beast(ox, oy, s, state, spec);
+            }
+            "razer" => {
+                self.draw_razer_deathadder(ox, oy, s, state, spec);
             }
             _ => {
-                self.draw_ergonomic_mouse(ox, oy, s, state, spec, &pal);
+                self.draw_superlight_mouse(ox, oy, s, state, spec);
             }
         }
     }
 
-    /// Silhouette 1: Tapered Geometric Gaming Mouse (NohBoard / Chronix / Arcade / Gold)
+    /// Original Styles 1, 3, 5: Tapered Geometric Gaming Mouse
     unsafe fn draw_tapered_mouse(
         &self,
         ox: f32,
@@ -1358,250 +1198,165 @@ impl D2dOverlayRenderer {
         s: f32,
         state: &InputOverlayState,
         spec: &OverlayRenderSpec,
-        pal: &MousePalette,
     ) {
         let lmb = (state.mouse_mask & 1) != 0;
         let rmb = (state.mouse_mask & 2) != 0;
         let mmb = (state.mouse_mask & 4) != 0;
         let m4 = (state.mouse_mask & 8) != 0;
         let m5 = (state.mouse_mask & 16) != 0;
+        let op = spec.opacity.clamp(0.35, 1.0);
+        let ms = spec.mouse_style.as_str();
+        let is_wire = ms == "tapered-wire";
+        let is_crimson = ms == "chronix-taper";
+        let is_arcade = ms == "arcade-lr";
         let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
-        let sw = pal.stroke_w * s;
 
-        // 1. LMB
+        let fill_idle = if is_wire {
+            rgba(6, 7, 10, 0.82 * op)
+        } else if is_crimson {
+            rgba(20, 22, 28, 0.88 * op)
+        } else {
+            rgba(22, 24, 31, 0.95 * op)
+        };
+        let stroke_idle = if is_wire {
+            rgba(248, 249, 252, 0.96 * op)
+        } else if is_crimson {
+            rgba(235, 240, 248, 0.30 * op)
+        } else {
+            rgba(116, 124, 144, 0.96 * op)
+        };
+        let sw = (if is_wire || is_arcade { 2.3 } else { 1.6 }) * s;
+        let active_fill = rgba(220, 38, 38, 0.96 * op);
+        let active_stroke = rgba(255, 224, 224, op);
+
+        // LMB
         if let Some(geo) = self.build_path(|sink| {
             sink.BeginFigure(p(24.0, 14.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(26.0, 9.0),
-                point2: p(32.0, 6.0),
-                point3: p(42.0, 6.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(26.0, 9.0), point2: p(32.0, 6.0), point3: p(42.0, 6.0) });
             sink.AddLine(p(64.0, 6.0));
             sink.AddLine(p(64.0, 32.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(56.0, 32.0),
-                point2: p(53.0, 37.0),
-                point3: p(53.0, 44.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(56.0, 32.0), point2: p(53.0, 37.0), point3: p(53.0, 44.0) });
             sink.AddLine(p(53.0, 66.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(53.0, 74.0),
-                point2: p(50.0, 78.0),
-                point3: p(44.0, 78.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(53.0, 74.0), point2: p(50.0, 78.0), point3: p(44.0, 78.0) });
             sink.AddLine(p(16.0, 78.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(11.0, 78.0),
-                point2: p(10.0, 74.0),
-                point3: p(11.5, 67.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(11.0, 78.0), point2: p(10.0, 74.0), point3: p(11.5, 67.0) });
             sink.AddLine(p(24.0, 14.0));
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         }) {
-            if let Some(b) = self.solid(if lmb { pal.active_fill } else { pal.fill_idle }) {
+            if let Some(b) = self.solid(if lmb { active_fill } else { fill_idle }) {
                 self.ctx.FillGeometry(&geo, &b, None);
             }
-            if let Some(st) = self.solid(if lmb { pal.active_stroke } else { pal.stroke_idle }) {
-                self.ctx
-                    .DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
+            if let Some(st) = self.solid(if lmb { active_stroke } else { stroke_idle }) {
+                self.ctx.DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
             }
         }
-
-        // 2. RMB
+        // RMB
         if let Some(geo) = self.build_path(|sink| {
             sink.BeginFigure(p(112.0, 14.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(110.0, 9.0),
-                point2: p(104.0, 6.0),
-                point3: p(94.0, 6.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(110.0, 9.0), point2: p(104.0, 6.0), point3: p(94.0, 6.0) });
             sink.AddLine(p(72.0, 6.0));
             sink.AddLine(p(72.0, 32.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(80.0, 32.0),
-                point2: p(83.0, 37.0),
-                point3: p(83.0, 44.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(80.0, 32.0), point2: p(83.0, 37.0), point3: p(83.0, 44.0) });
             sink.AddLine(p(83.0, 66.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(83.0, 74.0),
-                point2: p(86.0, 78.0),
-                point3: p(92.0, 78.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(83.0, 74.0), point2: p(86.0, 78.0), point3: p(92.0, 78.0) });
             sink.AddLine(p(120.0, 78.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(125.0, 78.0),
-                point2: p(126.0, 74.0),
-                point3: p(124.5, 67.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(125.0, 78.0), point2: p(126.0, 74.0), point3: p(124.5, 67.0) });
             sink.AddLine(p(112.0, 14.0));
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         }) {
-            if let Some(b) = self.solid(if rmb { pal.active_fill } else { pal.fill_idle }) {
+            if let Some(b) = self.solid(if rmb { active_fill } else { fill_idle }) {
                 self.ctx.FillGeometry(&geo, &b, None);
             }
-            if let Some(st) = self.solid(if rmb { pal.active_stroke } else { pal.stroke_idle }) {
-                self.ctx
-                    .DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
+            if let Some(st) = self.solid(if rmb { active_stroke } else { stroke_idle }) {
+                self.ctx.DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
             }
         }
-
-        // 3. Scroll Wheel
+        // Wheel
         let wheel_active = mmb || state.scroll != 0;
         let wheel_rr = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F {
-                left: ox + 60.0 * s,
-                top: oy + 38.0 * s,
-                right: ox + 76.0 * s,
-                bottom: oy + 76.0 * s,
-            },
+            rect: D2D_RECT_F { left: ox + 60.0 * s, top: oy + 38.0 * s, right: ox + 76.0 * s, bottom: oy + 76.0 * s },
             radiusX: 7.5 * s,
             radiusY: 7.5 * s,
         };
-        if let Some(b) = self.solid(if wheel_active {
-            pal.active_fill
-        } else {
-            pal.wheel_idle
-        }) {
+        if let Some(b) = self.solid(if wheel_active { active_fill } else { fill_idle }) {
             self.ctx.FillRoundedRectangle(&wheel_rr, &b);
         }
-        if let Some(st) = self.solid(if wheel_active {
-            pal.active_stroke
-        } else {
-            pal.stroke_idle
-        }) {
-            self.ctx
-                .DrawRoundedRectangle(&wheel_rr, &st, sw, Some(&self.stroke_round));
+        if let Some(st) = self.solid(if wheel_active { active_stroke } else { stroke_idle }) {
+            self.ctx.DrawRoundedRectangle(&wheel_rr, &st, sw, Some(&self.stroke_round));
         }
-
-        // 4. Lower Tapered Palm Body with flush thumb pocket
-        let mouse_moving =
-            (state.mouse_x * state.mouse_x + state.mouse_y * state.mouse_y).sqrt() > 0.08;
+        // Lower tapered palm
         if let Some(geo) = self.build_path(|sink| {
             sink.BeginFigure(p(16.0, 84.0), D2D1_FIGURE_BEGIN_FILLED);
             sink.AddLine(p(120.0, 84.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(125.0, 84.0),
-                point2: p(125.5, 89.0),
-                point3: p(124.0, 96.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(125.0, 84.0), point2: p(125.5, 89.0), point3: p(124.0, 96.0) });
             sink.AddLine(p(110.0, 180.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(108.5, 187.5),
-                point2: p(103.0, 191.0),
-                point3: p(95.0, 191.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(108.5, 187.5), point2: p(103.0, 191.0), point3: p(95.0, 191.0) });
             sink.AddLine(p(41.0, 191.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(33.0, 191.0),
-                point2: p(28.0, 187.5),
-                point3: p(26.5, 180.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(33.0, 191.0), point2: p(28.0, 187.5), point3: p(26.5, 180.0) });
             sink.AddLine(p(22.5, 152.0));
             sink.AddLine(p(30.5, 152.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(33.5, 152.0),
-                point2: p(34.5, 149.5),
-                point3: p(34.0, 146.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(33.5, 152.0), point2: p(34.5, 149.5), point3: p(34.0, 146.0) });
             sink.AddLine(p(27.0, 100.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(26.0, 95.0),
-                point2: p(22.5, 93.0),
-                point3: p(18.0, 93.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(26.0, 95.0), point2: p(22.5, 93.0), point3: p(18.0, 93.0) });
             sink.AddLine(p(13.0, 93.0));
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(11.0, 89.0),
-                point2: p(12.5, 84.0),
-                point3: p(16.0, 84.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(11.0, 89.0), point2: p(12.5, 84.0), point3: p(16.0, 84.0) });
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         }) {
-            if let Some(b) = self.solid(pal.fill_idle) {
+            if let Some(b) = self.solid(fill_idle) {
                 self.ctx.FillGeometry(&geo, &b, None);
             }
-            let palm_stroke = if mouse_moving && spec.mouse_style == "chronix-taper" {
-                pal.accent
-            } else {
-                pal.stroke_idle
-            };
-            if let Some(st) = self.solid(palm_stroke) {
-                self.ctx
-                    .DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
+            if let Some(st) = self.solid(stroke_idle) {
+                self.ctx.DrawGeometry(&geo, &st, sw, Some(&self.stroke_round));
             }
         }
-
-        // 5. Flush Angled Side Thumb Buttons M5 & M4
+        // Flush side buttons
         for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
             let y0 = if idx == 0 { 99.0 } else { 126.0 };
-            let y1 = y0 + 22.0;
             let x_top = if idx == 0 { 11.5 } else { 14.5 };
-            let x_bot = x_top + 2.6;
             if let Some(geo) = self.build_path(|sink| {
                 sink.BeginFigure(p(x_top, y0), D2D1_FIGURE_BEGIN_FILLED);
                 sink.AddLine(p(x_top + 9.5, y0));
-                sink.AddLine(p(x_bot + 9.5, y1));
-                sink.AddLine(p(x_bot, y1));
+                sink.AddLine(p(x_top + 12.1, y0 + 22.0));
+                sink.AddLine(p(x_top + 2.6, y0 + 22.0));
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
-                if let Some(b) = self.solid(if pressed { pal.active_fill } else { pal.fill_idle }) {
+                if let Some(b) = self.solid(if pressed { active_fill } else { fill_idle }) {
                     self.ctx.FillGeometry(&geo, &b, None);
                 }
-                if let Some(st) =
-                    self.solid(if pressed { pal.active_stroke } else { pal.stroke_idle })
-                {
-                    self.ctx.DrawGeometry(
-                        &geo,
-                        &st,
-                        (sw * 0.85).max(1.2),
-                        Some(&self.stroke_round),
-                    );
+                if let Some(st) = self.solid(if pressed { active_stroke } else { stroke_idle }) {
+                    self.ctx.DrawGeometry(&geo, &st, (sw * 0.85).max(1.2), Some(&self.stroke_round));
                 }
             }
         }
-
-        if pal.lr_labels {
+        if is_arcade {
             if let (Some(fmt), Some(tb)) = (
-                self.make_font(
-                    "Bahnschrift",
-                    14.5 * s,
-                    DWRITE_FONT_WEIGHT_BOLD,
-                    DWRITE_FONT_STRETCH_NORMAL,
-                ),
-                self.solid(pal.text_color),
+                self.make_font("Bahnschrift", 14.5 * s, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STRETCH_NORMAL),
+                self.solid(rgba(255, 255, 255, op)),
             ) {
-                self.draw_centered_text(
-                    "L",
-                    D2D_RECT_F {
-                        left: ox + 16.0 * s,
-                        top: oy + 24.0 * s,
-                        right: ox + 52.0 * s,
-                        bottom: oy + 58.0 * s,
-                    },
-                    &fmt,
-                    &tb,
-                );
-                self.draw_centered_text(
-                    "R",
-                    D2D_RECT_F {
-                        left: ox + 84.0 * s,
-                        top: oy + 24.0 * s,
-                        right: ox + 120.0 * s,
-                        bottom: oy + 58.0 * s,
-                    },
-                    &fmt,
-                    &tb,
-                );
+                self.draw_centered_text("L", D2D_RECT_F { left: ox + 16.0 * s, top: oy + 24.0 * s, right: ox + 52.0 * s, bottom: oy + 58.0 * s }, &fmt, &tb);
+                self.draw_centered_text("R", D2D_RECT_F { left: ox + 84.0 * s, top: oy + 24.0 * s, right: ox + 120.0 * s, bottom: oy + 58.0 * s }, &fmt, &tb);
             }
         }
-
         if spec.show_mouse_radar {
-            self.draw_mouse_radar(ox + 70.0 * s, oy + 140.0 * s, 25.0 * s, s, state, pal);
+            self.draw_mouse_radar(
+                ox + 70.0 * s,
+                oy + 140.0 * s,
+                25.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: if is_crimson { rgba(239, 68, 68, 0.78 * op) } else { rgba(246, 247, 250, 0.85 * op) },
+                    accent: rgba(239, 68, 68, op),
+                    dot_idle: rgba(248, 249, 252, op),
+                    active_stroke: rgba(255, 224, 224, op),
+                    bold_ring: false,
+                    crosshair: is_wire || is_arcade,
+                },
+            );
         }
     }
 
-    /// Silhouette 2: Sculpted Ergonomic 3D Gaming Mouse (Ergo 3D / Ghost Ergo / Arctic Pro / Stealth Wire / Ice Ergo)
+    /// Original Styles 2 & 4: Ergo 3D & Ghost Ergo
     unsafe fn draw_ergonomic_mouse(
         &self,
         ox: f32,
@@ -1609,7 +1364,6 @@ impl D2dOverlayRenderer {
         s: f32,
         state: &InputOverlayState,
         spec: &OverlayRenderSpec,
-        pal: &MousePalette,
     ) {
         let lmb = (state.mouse_mask & 1) != 0;
         let rmb = (state.mouse_mask & 2) != 0;
@@ -1617,143 +1371,59 @@ impl D2dOverlayRenderer {
         let m4 = (state.mouse_mask & 8) != 0;
         let m5 = (state.mouse_mask & 16) != 0;
         let op = spec.opacity.clamp(0.35, 1.0);
+        let is_ghost = spec.mouse_style == "ghost-ergo";
         let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
-        let ms = spec.mouse_style.as_str();
 
         let body_geo = self.build_path(|sink| {
             sink.BeginFigure(p(68.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(94.0, 6.0),
-                point2: p(116.0, 14.0),
-                point3: p(122.0, 32.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(126.0, 54.0),
-                point2: p(118.0, 86.0),
-                point3: p(120.0, 126.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(122.0, 166.0),
-                point2: p(104.0, 194.0),
-                point3: p(68.0, 194.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(32.0, 194.0),
-                point2: p(14.0, 166.0),
-                point3: p(16.0, 126.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(18.0, 86.0),
-                point2: p(10.0, 54.0),
-                point3: p(14.0, 32.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(20.0, 14.0),
-                point2: p(42.0, 6.0),
-                point3: p(68.0, 6.0),
-            });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 6.0), point2: p(116.0, 14.0), point3: p(122.0, 32.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(126.0, 54.0), point2: p(118.0, 86.0), point3: p(120.0, 126.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(122.0, 166.0), point2: p(104.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(32.0, 194.0), point2: p(14.0, 166.0), point3: p(16.0, 126.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(18.0, 86.0), point2: p(10.0, 54.0), point3: p(14.0, 32.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 14.0), point2: p(42.0, 6.0), point3: p(68.0, 6.0) });
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         });
 
-        // Side thumb buttons
         for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
             let y0 = if idx == 0 { 66.0 } else { 95.0 };
             let rr = D2D1_ROUNDED_RECT {
-                rect: D2D_RECT_F {
-                    left: ox + 10.5 * s,
-                    top: oy + y0 * s,
-                    right: ox + 17.5 * s,
-                    bottom: oy + (y0 + 25.0) * s,
-                },
+                rect: D2D_RECT_F { left: ox + 10.5 * s, top: oy + y0 * s, right: ox + 17.5 * s, bottom: oy + (y0 + 25.0) * s },
                 radiusX: 3.0 * s,
                 radiusY: 3.0 * s,
             };
-            if pressed || !pal.transparent_body {
-                if let Some(b) = self.solid(if pressed {
-                    pal.active_fill
-                } else if pal.light_shell {
-                    rgba(196, 202, 214, 0.96 * op)
-                } else {
-                    pal.wheel_idle
-                }) {
-                    self.ctx.FillRoundedRectangle(&rr, &b);
-                }
-            }
-            if let Some(st) =
-                self.solid(if pressed { pal.active_stroke } else { pal.stroke_idle })
-            {
-                self.ctx.DrawRoundedRectangle(&rr, &st, 1.2 * s, None);
+            if let Some(b) = self.solid(if pressed { rgba(220, 38, 38, op) } else { rgba(30, 33, 40, 0.92 * op) }) {
+                self.ctx.FillRoundedRectangle(&rr, &b);
             }
         }
-
-        // Body fill
-        if !pal.transparent_body {
-            if let Some(ref geo) = body_geo {
-                if ms == "ghost-ergo" {
-                    if let Some(b) = self.solid(pal.fill_idle) {
-                        self.ctx.FillGeometry(geo, &b, None);
-                    }
-                } else if pal.light_shell {
-                    if let Some(g) = self.linear_grad(
-                        p(12.0, 90.0),
-                        p(124.0, 110.0),
-                        &[
-                            (0.0, rgba(212, 217, 226, 0.98 * op)),
-                            (0.30, rgba(252, 253, 255, 0.98 * op)),
-                            (0.65, rgba(236, 240, 246, 0.98 * op)),
-                            (1.0, rgba(196, 202, 214, 0.98 * op)),
-                        ],
-                    ) {
-                        self.ctx.FillGeometry(geo, &g, None);
-                    }
-                } else if ms == "ice-ergo" {
-                    if let Some(g) = self.linear_grad(
-                        p(12.0, 90.0),
-                        p(124.0, 110.0),
-                        &[
-                            (0.0, rgba(10, 18, 30, 0.98 * op)),
-                            (0.32, rgba(28, 48, 72, 0.98 * op)),
-                            (0.68, rgba(18, 32, 50, 0.98 * op)),
-                            (1.0, rgba(8, 14, 24, 0.98 * op)),
-                        ],
-                    ) {
-                        self.ctx.FillGeometry(geo, &g, None);
-                    }
-                } else if let Some(g) = self.linear_grad(
-                    p(12.0, 90.0),
-                    p(124.0, 110.0),
-                    &[
-                        (0.0, rgba(22, 24, 30, 0.98 * op)),
-                        (0.28, rgba(58, 63, 74, 0.98 * op)),
-                        (0.55, rgba(44, 48, 57, 0.98 * op)),
-                        (0.82, rgba(28, 31, 38, 0.98 * op)),
-                        (1.0, rgba(16, 18, 23, 0.98 * op)),
-                    ],
-                ) {
-                    self.ctx.FillGeometry(geo, &g, None);
+        if let Some(ref geo) = body_geo {
+            if is_ghost {
+                if let Some(b) = self.solid(rgba(14, 15, 20, 0.48 * op)) {
+                    self.ctx.FillGeometry(geo, &b, None);
                 }
+            } else if let Some(g) = self.linear_grad(
+                p(12.0, 90.0),
+                p(124.0, 110.0),
+                &[
+                    (0.0, rgba(22, 24, 30, 0.98 * op)),
+                    (0.30, rgba(58, 63, 74, 0.98 * op)),
+                    (0.65, rgba(36, 40, 48, 0.98 * op)),
+                    (1.0, rgba(16, 18, 23, 0.98 * op)),
+                ],
+            ) {
+                self.ctx.FillGeometry(geo, &g, None);
             }
         }
-
-        // LMB / RMB active overlays
         if lmb {
             if let Some(lgeo) = self.build_path(|sink| {
                 sink.BeginFigure(p(64.0, 8.0), D2D1_FIGURE_BEGIN_FILLED);
                 sink.AddLine(p(64.0, 74.0));
                 sink.AddLine(p(16.0, 74.0));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(13.0, 56.0),
-                    point2: p(13.0, 42.0),
-                    point3: p(15.5, 32.0),
-                });
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(21.0, 15.0),
-                    point2: p(42.0, 8.0),
-                    point3: p(64.0, 8.0),
-                });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(13.0, 56.0), point2: p(13.0, 42.0), point3: p(15.5, 32.0) });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(21.0, 15.0), point2: p(42.0, 8.0), point3: p(64.0, 8.0) });
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
-                if let Some(b) = self.solid(pal.active_fill) {
+                if let Some(b) = self.solid(rgba(220, 38, 38, 0.96 * op)) {
                     self.ctx.FillGeometry(&lgeo, &b, None);
                 }
             }
@@ -1761,125 +1431,64 @@ impl D2dOverlayRenderer {
         if rmb {
             if let Some(rgeo) = self.build_path(|sink| {
                 sink.BeginFigure(p(72.0, 8.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(94.0, 8.0),
-                    point2: p(115.0, 15.0),
-                    point3: p(120.5, 32.0),
-                });
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(123.0, 42.0),
-                    point2: p(123.0, 56.0),
-                    point3: p(120.0, 74.0),
-                });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 8.0), point2: p(115.0, 15.0), point3: p(120.5, 32.0) });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(123.0, 42.0), point2: p(123.0, 56.0), point3: p(120.0, 74.0) });
                 sink.AddLine(p(72.0, 74.0));
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
-                if let Some(b) = self.solid(pal.active_fill) {
+                if let Some(b) = self.solid(rgba(220, 38, 38, 0.96 * op)) {
                     self.ctx.FillGeometry(&rgeo, &b, None);
                 }
             }
         }
-
-        // Center split seam & optional waist divider
-        let seam_col = if pal.transparent_body || ms == "ghost-ergo" {
-            pal.stroke_idle
-        } else if pal.light_shell {
-            rgba(155, 162, 178, 0.9 * op)
-        } else {
-            rgba(8, 10, 14, 0.90 * op)
-        };
-        if let Some(seam) = self.solid(seam_col) {
+        if let Some(seam) = self.solid(if is_ghost { rgba(255, 255, 255, 0.30 * op) } else { rgba(8, 10, 14, 0.90 * op) }) {
             self.ctx.DrawLine(p(68.0, 7.0), p(68.0, 74.0), &seam, 1.8 * s, None);
-            if pal.transparent_body || ms == "ghost-ergo" || pal.light_shell {
-                self.ctx.DrawLine(p(16.0, 74.0), p(120.0, 74.0), &seam, 1.2 * s, None);
-            }
         }
-
         if let Some(ref geo) = body_geo {
-            if let Some(rim) = self.solid(pal.stroke_idle) {
-                self.ctx.DrawGeometry(
-                    geo,
-                    &rim,
-                    pal.stroke_w * s,
-                    Some(&self.stroke_round),
-                );
+            if let Some(rim) = self.solid(if is_ghost { rgba(255, 255, 255, 0.34 * op) } else { rgba(255, 255, 255, 0.16 * op) }) {
+                self.ctx.DrawGeometry(geo, &rim, 1.4 * s, Some(&self.stroke_round));
             }
         }
-
-        // Scroll Wheel
         let wheel_active = mmb || state.scroll != 0;
-        let well_rr = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F {
-                left: ox + 59.0 * s,
-                top: oy + 21.0 * s,
-                right: ox + 77.0 * s,
-                bottom: oy + 58.0 * s,
-            },
-            radiusX: 7.5 * s,
-            radiusY: 7.5 * s,
-        };
-        if !pal.transparent_body {
-            if let Some(b) = self.solid(pal.wheel_well) {
-                self.ctx.FillRoundedRectangle(&well_rr, &b);
-            }
-        }
         let wheel_rr = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F {
-                left: ox + 61.5 * s,
-                top: oy + 23.5 * s,
-                right: ox + 74.5 * s,
-                bottom: oy + 55.5 * s,
-            },
+            rect: D2D_RECT_F { left: ox + 61.5 * s, top: oy + 23.5 * s, right: ox + 74.5 * s, bottom: oy + 55.5 * s },
             radiusX: 5.5 * s,
             radiusY: 5.5 * s,
         };
-        if wheel_active || !pal.transparent_body {
-            if let Some(b) = self.solid(if wheel_active {
-                pal.active_fill
-            } else {
-                pal.wheel_idle
-            }) {
-                self.ctx.FillRoundedRectangle(&wheel_rr, &b);
-            }
+        if let Some(b) = self.solid(if wheel_active { rgba(239, 68, 68, op) } else { rgba(38, 42, 52, 0.98 * op) }) {
+            self.ctx.FillRoundedRectangle(&wheel_rr, &b);
         }
-        if let Some(glow) = self.solid(if wheel_active {
-            pal.active_stroke
-        } else if pal.transparent_body {
-            pal.stroke_idle
-        } else {
-            pal.accent
-        }) {
-            self.ctx.DrawRoundedRectangle(&wheel_rr, &glow, 1.2 * s, None);
+        if let Some(g) = self.solid(rgba(239, 68, 68, 0.65 * op)) {
+            self.ctx.DrawRoundedRectangle(&wheel_rr, &g, 1.2 * s, None);
         }
-        if !pal.transparent_body {
-            if let Some(rib) = self.solid(rgba(12, 13, 18, 0.65 * op)) {
-                for r in 0..5 {
-                    let ry = oy + (28.5 + r as f32 * 5.2) * s;
-                    self.ctx.DrawLine(
-                        pt(ox + 63.0 * s, ry),
-                        pt(ox + 73.0 * s, ry),
-                        &rib,
-                        1.1 * s,
-                        None,
-                    );
-                }
-            }
-        }
-
         if spec.show_mouse_radar {
-            self.draw_mouse_radar(ox + 68.0 * s, oy + 142.0 * s, 30.0 * s, s, state, pal);
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 142.0 * s,
+                30.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: if is_ghost { rgba(255, 255, 255, 0.42 * op) } else { rgba(246, 247, 250, 0.95 * op) },
+                    accent: rgba(239, 68, 68, op),
+                    dot_idle: rgba(248, 249, 252, op),
+                    active_stroke: rgba(255, 210, 210, op),
+                    bold_ring: !is_ghost,
+                    crosshair: false,
+                },
+            );
         }
     }
 
-    /// Silhouette 3: Symmetrical Ambidextrous G Pro / Superlight Oval Silhouette (`sym-pro`)
-    unsafe fn draw_symmetrical_mouse(
+    /// Brand 6: ATK Blazing Sky F1 White (Photo 1: Pearl white symmetrical shell, crisp rectangular
+    /// split button plates, recessed matte-black ribbed wheel, black flush left side buttons).
+    unsafe fn draw_atk_f1_mouse(
         &self,
         ox: f32,
         oy: f32,
         s: f32,
         state: &InputOverlayState,
         spec: &OverlayRenderSpec,
-        pal: &MousePalette,
     ) {
         let lmb = (state.mouse_mask & 1) != 0;
         let rmb = (state.mouse_mask & 2) != 0;
@@ -1888,156 +1497,797 @@ impl D2dOverlayRenderer {
         let m5 = (state.mouse_mask & 16) != 0;
         let op = spec.opacity.clamp(0.35, 1.0);
         let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
+        let active_col = rgba(232, 46, 68, 0.96 * op);
 
+        // ATK F1 White clean tapered-waist symmetrical body
         let body_geo = self.build_path(|sink| {
-            sink.BeginFigure(p(68.0, 8.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(100.0, 8.0),
-                point2: p(118.0, 32.0),
-                point3: p(118.0, 96.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(118.0, 158.0),
-                point2: p(100.0, 192.0),
-                point3: p(68.0, 192.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(36.0, 192.0),
-                point2: p(18.0, 158.0),
-                point3: p(18.0, 96.0),
-            });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                point1: p(18.0, 32.0),
-                point2: p(36.0, 8.0),
-                point3: p(68.0, 8.0),
-            });
+            sink.BeginFigure(p(68.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 6.0), point2: p(114.0, 14.0), point3: p(118.0, 32.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(120.0, 58.0), point2: p(116.0, 92.0), point3: p(120.0, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(123.0, 168.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(13.0, 168.0), point3: p(16.0, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 92.0), point2: p(16.0, 58.0), point3: p(18.0, 32.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(22.0, 14.0), point2: p(42.0, 6.0), point3: p(68.0, 6.0) });
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         });
 
-        // Side buttons on left flank
+        // Glossy black flush side buttons on left flank (exact Photo 1!)
         for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
-            let y0 = if idx == 0 { 68.0 } else { 96.0 };
+            let y0 = if idx == 0 { 62.0 } else { 93.0 };
             let rr = D2D1_ROUNDED_RECT {
-                rect: D2D_RECT_F {
-                    left: ox + 13.0 * s,
-                    top: oy + y0 * s,
-                    right: ox + 20.0 * s,
-                    bottom: oy + (y0 + 23.0) * s,
-                },
-                radiusX: 3.0 * s,
-                radiusY: 3.0 * s,
+                rect: D2D_RECT_F { left: ox + 12.5 * s, top: oy + y0 * s, right: ox + 19.5 * s, bottom: oy + (y0 + 26.0) * s },
+                radiusX: 2.5 * s,
+                radiusY: 2.5 * s,
             };
-            if let Some(b) = self.solid(if pressed { pal.active_fill } else { pal.wheel_idle }) {
+            if let Some(b) = self.solid(if pressed { active_col } else { rgba(18, 20, 24, 0.98 * op) }) {
                 self.ctx.FillRoundedRectangle(&rr, &b);
-            }
-            if let Some(st) =
-                self.solid(if pressed { pal.active_stroke } else { pal.stroke_idle })
-            {
-                self.ctx.DrawRoundedRectangle(&rr, &st, 1.2 * s, None);
             }
         }
 
+        // Studio pearl-white shading
         if let Some(ref geo) = body_geo {
             if let Some(g) = self.linear_grad(
-                p(68.0, 8.0),
-                p(68.0, 192.0),
+                p(14.0, 75.0),
+                p(122.0, 135.0),
                 &[
-                    (0.0, rgba(46, 50, 60, 0.98 * op)),
-                    (0.45, rgba(28, 31, 38, 0.98 * op)),
-                    (1.0, rgba(16, 18, 24, 0.98 * op)),
+                    (0.0, rgba(232, 235, 240, 0.99 * op)),
+                    (0.32, rgba(252, 253, 255, 0.99 * op)),
+                    (0.72, rgba(236, 239, 244, 0.99 * op)),
+                    (1.0, rgba(196, 201, 210, 0.99 * op)),
                 ],
             ) {
                 self.ctx.FillGeometry(geo, &g, None);
             }
         }
 
-        // LMB / RMB active pills
+        // Active LMB / RMB plates
         if lmb {
-            if let Some(lgeo) = self.build_path(|sink| {
-                sink.BeginFigure(p(65.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddLine(p(65.0, 74.0));
-                sink.AddLine(p(20.0, 74.0));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(21.0, 32.0),
-                    point2: p(37.0, 10.0),
-                    point3: p(65.0, 10.0),
-                });
+            if let Some(lg) = self.build_path(|sink| {
+                sink.BeginFigure(p(65.0, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(65.0, 84.0));
+                sink.AddLine(p(22.0, 84.0));
+                sink.AddLine(p(20.0, 32.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(24.0, 15.0), point2: p(42.0, 7.0), point3: p(65.0, 7.0) });
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
-                if let Some(b) = self.solid(pal.active_fill) {
-                    self.ctx.FillGeometry(&lgeo, &b, None);
+                if let Some(b) = self.solid(active_col) {
+                    self.ctx.FillGeometry(&lg, &b, None);
                 }
             }
         }
         if rmb {
-            if let Some(rgeo) = self.build_path(|sink| {
-                sink.BeginFigure(p(71.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: p(99.0, 10.0),
-                    point2: p(115.0, 32.0),
-                    point3: p(116.0, 74.0),
-                });
-                sink.AddLine(p(71.0, 74.0));
+            if let Some(rg) = self.build_path(|sink| {
+                sink.BeginFigure(p(71.0, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 7.0), point2: p(112.0, 15.0), point3: p(116.0, 32.0) });
+                sink.AddLine(p(114.0, 84.0));
+                sink.AddLine(p(71.0, 84.0));
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
-                if let Some(b) = self.solid(pal.active_fill) {
-                    self.ctx.FillGeometry(&rgeo, &b, None);
+                if let Some(b) = self.solid(active_col) {
+                    self.ctx.FillGeometry(&rg, &b, None);
                 }
             }
         }
 
-        // Sleek T-line seam + subtle center DPI dot
-        if let Some(seam) = self.solid(rgba(255, 255, 255, 0.24 * op)) {
-            self.ctx.DrawLine(p(68.0, 9.0), p(68.0, 74.0), &seam, 1.5 * s, None);
-            self.ctx.DrawLine(p(20.0, 74.0), p(116.0, 74.0), &seam, 1.3 * s, None);
-        }
-        if let Some(dpi) = self.solid(pal.accent) {
-            self.ctx.FillEllipse(
-                &D2D1_ELLIPSE {
-                    point: p(68.0, 84.0),
-                    radiusX: 2.5 * s,
-                    radiusY: 2.5 * s,
-                },
-                &dpi,
-            );
-        }
-
-        if let Some(ref geo) = body_geo {
-            if let Some(rim) = self.solid(pal.stroke_idle) {
-                self.ctx
-                    .DrawGeometry(geo, &rim, 1.6 * s, Some(&self.stroke_round));
+        // Iconic ATK F1 crisp black button-plate framing seams (U-shaped seam + vertical center split)
+        if let Some(seam) = self.solid(rgba(22, 24, 30, 0.92 * op)) {
+            self.ctx.DrawLine(p(68.0, 6.5), p(68.0, 85.0), &seam, 1.5 * s, None);
+            if let Some(deck) = self.build_path(|sink| {
+                sink.BeginFigure(p(20.5, 25.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(20.0, 78.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 83.5), point2: p(23.5, 85.5), point3: p(29.0, 85.5) });
+                sink.AddLine(p(107.0, 85.5));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(112.5, 85.5), point2: p(116.0, 83.5), point3: p(116.0, 78.0) });
+                sink.AddLine(p(115.5, 25.0));
+                sink.EndFigure(windows::Win32::Graphics::Direct2D::Common::D2D1_FIGURE_END_OPEN);
+            }) {
+                self.ctx.DrawGeometry(&deck, &seam, 1.4 * s, Some(&self.stroke_round));
             }
         }
 
-        // Minimalist pill scroll wheel
-        let wheel_active = mmb || state.scroll != 0;
-        let wheel_rr = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F {
-                left: ox + 62.5 * s,
-                top: oy + 24.0 * s,
-                right: ox + 73.5 * s,
-                bottom: oy + 56.0 * s,
-            },
-            radiusX: 5.5 * s,
-            radiusY: 5.5 * s,
-        };
-        if let Some(b) = self.solid(if wheel_active {
-            pal.active_fill
-        } else {
-            pal.wheel_idle
-        }) {
-            self.ctx.FillRoundedRectangle(&wheel_rr, &b);
+        // Outer subtle edge rim
+        if let Some(ref geo) = body_geo {
+            if let Some(rim) = self.solid(rgba(150, 156, 168, 0.9 * op)) {
+                self.ctx.DrawGeometry(geo, &rim, 1.3 * s, Some(&self.stroke_round));
+            }
         }
-        if let Some(st) = self.solid(if wheel_active {
-            pal.active_stroke
-        } else {
-            rgba(255, 255, 255, 0.35 * op)
-        }) {
-            self.ctx.DrawRoundedRectangle(&wheel_rr, &st, 1.2 * s, None);
+
+        // Matte black ribbed scroll wheel sitting in clean top slot
+        let wheel_active = mmb || state.scroll != 0;
+        let slot_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 59.5 * s, top: oy + 20.0 * s, right: ox + 76.5 * s, bottom: oy + 54.0 * s },
+            radiusX: 6.5 * s,
+            radiusY: 6.5 * s,
+        };
+        if let Some(b) = self.solid(if wheel_active { active_col } else { rgba(14, 15, 19, 0.99 * op) }) {
+            self.ctx.FillRoundedRectangle(&slot_rr, &b);
+        }
+        if let Some(rib) = self.solid(rgba(68, 72, 82, 0.75 * op)) {
+            for r in 0..5 {
+                let ry = oy + (26.0 + r as f32 * 5.4) * s;
+                self.ctx.DrawLine(pt(ox + 62.0 * s, ry), pt(ox + 74.0 * s, ry), &rib, 1.1 * s, None);
+            }
         }
 
         if spec.show_mouse_radar {
-            self.draw_mouse_radar(ox + 68.0 * s, oy + 140.0 * s, 27.0 * s, s, state, pal);
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 140.0 * s,
+                28.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: rgba(28, 32, 42, 0.85 * op),
+                    accent: active_col,
+                    dot_idle: rgba(24, 28, 36, op),
+                    active_stroke: rgba(255, 224, 224, op),
+                    bold_ring: true,
+                    crosshair: false,
+                },
+            );
+        }
+    }
+
+    /// Brand 7: Scyrox V8 White (Photo 2: Rounded claw-grip high rear hump white shell, ultra-clean
+    /// button split deck, signature black swirl-tread scroll wheel, black left side buttons, yellow accent).
+    unsafe fn draw_scyrox_mouse(
+        &self,
+        ox: f32,
+        oy: f32,
+        s: f32,
+        state: &InputOverlayState,
+        spec: &OverlayRenderSpec,
+    ) {
+        let lmb = (state.mouse_mask & 1) != 0;
+        let rmb = (state.mouse_mask & 2) != 0;
+        let mmb = (state.mouse_mask & 4) != 0;
+        let m4 = (state.mouse_mask & 8) != 0;
+        let m5 = (state.mouse_mask & 16) != 0;
+        let op = spec.opacity.clamp(0.35, 1.0);
+        let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
+        let active_col = rgba(250, 204, 21, 0.98 * op); // Scyrox Yellow
+
+        // Scyrox V8 bulbous rounded rear hump + narrower front
+        let body_geo = self.build_path(|sink| {
+            sink.BeginFigure(p(68.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(96.0, 6.0), point2: p(112.0, 15.0), point3: p(116.0, 34.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(119.0, 66.0), point2: p(122.0, 102.0), point3: p(123.0, 138.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(124.0, 174.0), point2: p(100.0, 195.0), point3: p(68.0, 195.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(36.0, 195.0), point2: p(12.0, 174.0), point3: p(13.0, 138.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(14.0, 102.0), point2: p(17.0, 66.0), point3: p(20.0, 34.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(24.0, 15.0), point2: p(40.0, 6.0), point3: p(68.0, 6.0) });
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+
+        // Clean black side buttons
+        for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
+            let y0 = if idx == 0 { 66.0 } else { 98.0 };
+            let rr = D2D1_ROUNDED_RECT {
+                rect: D2D_RECT_F { left: ox + 11.5 * s, top: oy + y0 * s, right: ox + 18.0 * s, bottom: oy + (y0 + 25.0) * s },
+                radiusX: 2.5 * s,
+                radiusY: 2.5 * s,
+            };
+            if let Some(b) = self.solid(if pressed { active_col } else { rgba(16, 18, 22, 0.98 * op) }) {
+                self.ctx.FillRoundedRectangle(&rr, &b);
+            }
+        }
+
+        // Bright pure white to soft shadow studio hump gradient
+        if let Some(ref geo) = body_geo {
+            if let Some(g) = self.linear_grad(
+                p(24.0, 50.0),
+                p(116.0, 175.0),
+                &[
+                    (0.0, rgba(254, 254, 255, 0.99 * op)),
+                    (0.55, rgba(242, 244, 248, 0.99 * op)),
+                    (0.85, rgba(206, 210, 218, 0.99 * op)),
+                    (1.0, rgba(168, 172, 182, 0.99 * op)),
+                ],
+            ) {
+                self.ctx.FillGeometry(geo, &g, None);
+            }
+        }
+
+        if lmb {
+            if let Some(lg) = self.build_path(|sink| {
+                sink.BeginFigure(p(65.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(65.5, 92.0));
+                sink.AddLine(p(20.0, 92.0));
+                sink.AddLine(p(21.0, 34.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(25.0, 15.0), point2: p(42.0, 7.0), point3: p(65.5, 7.0) });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(active_col) {
+                    self.ctx.FillGeometry(&lg, &b, None);
+                }
+            }
+        }
+        if rmb {
+            if let Some(rg) = self.build_path(|sink| {
+                sink.BeginFigure(p(70.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 7.0), point2: p(111.0, 15.0), point3: p(115.0, 34.0) });
+                sink.AddLine(p(116.0, 92.0));
+                sink.AddLine(p(70.5, 92.0));
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(active_col) {
+                    self.ctx.FillGeometry(&rg, &b, None);
+                }
+            }
+        }
+
+        // Scyrox clean slightly-curved button deck seam (y=92)
+        if let Some(seam) = self.solid(rgba(20, 22, 28, 0.90 * op)) {
+            self.ctx.DrawLine(p(68.0, 6.5), p(68.0, 93.0), &seam, 1.5 * s, None);
+            if let Some(deck) = self.build_path(|sink| {
+                sink.BeginFigure(p(20.5, 26.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(19.0, 86.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(19.0, 91.5), point2: p(22.5, 93.0), point3: p(29.0, 93.0) });
+                sink.AddLine(p(107.0, 93.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(113.5, 93.0), point2: p(117.0, 91.5), point3: p(117.0, 86.0) });
+                sink.AddLine(p(115.5, 26.0));
+                sink.EndFigure(windows::Win32::Graphics::Direct2D::Common::D2D1_FIGURE_END_OPEN);
+            }) {
+                self.ctx.DrawGeometry(&deck, &seam, 1.3 * s, Some(&self.stroke_round));
+            }
+        }
+
+        if let Some(ref geo) = body_geo {
+            if let Some(rim) = self.solid(rgba(148, 154, 166, 0.9 * op)) {
+                self.ctx.DrawGeometry(geo, &rim, 1.3 * s, Some(&self.stroke_round));
+            }
+        }
+
+        // Signature Scyrox V8 matte-black scroll wheel with diagonal swirl tread lines (Photo 2!)
+        let wheel_active = mmb || state.scroll != 0;
+        let wheel_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 59.0 * s, top: oy + 24.0 * s, right: ox + 77.0 * s, bottom: oy + 60.0 * s },
+            radiusX: 6.5 * s,
+            radiusY: 6.5 * s,
+        };
+        if let Some(b) = self.solid(if wheel_active { active_col } else { rgba(12, 13, 16, 0.99 * op) }) {
+            self.ctx.FillRoundedRectangle(&wheel_rr, &b);
+        }
+        if let Some(swirl) = self.solid(if wheel_active { rgba(24, 24, 28, 0.8 * op) } else { rgba(82, 86, 96, 0.85 * op) }) {
+            for r in 0..4 {
+                let y0 = 29.0 + r as f32 * 7.2;
+                self.ctx.DrawLine(p(61.5, y0 + 2.5), p(74.5, y0 - 1.5), &swirl, 1.3 * s, Some(&self.stroke_round));
+            }
+        }
+
+        if spec.show_mouse_radar {
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 144.0 * s,
+                28.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: rgba(24, 28, 36, 0.85 * op),
+                    accent: rgba(234, 179, 8, op),
+                    dot_idle: rgba(20, 22, 28, op),
+                    active_stroke: rgba(20, 22, 28, op),
+                    bold_ring: true,
+                    crosshair: false,
+                },
+            );
+        }
+    }
+
+    /// Brand 8: WLMouse Beast X V2 Black & Gold Magnesium (Photo 3: Faceted magnesium shell,
+    /// geometric triangular/hexagonal weight-reduction cutouts, gold-rimmed wheel, gold side buttons & triangle emblem).
+    unsafe fn draw_wlmouse_beast(
+        &self,
+        ox: f32,
+        oy: f32,
+        s: f32,
+        state: &InputOverlayState,
+        spec: &OverlayRenderSpec,
+    ) {
+        let lmb = (state.mouse_mask & 1) != 0;
+        let rmb = (state.mouse_mask & 2) != 0;
+        let mmb = (state.mouse_mask & 4) != 0;
+        let m4 = (state.mouse_mask & 8) != 0;
+        let m5 = (state.mouse_mask & 16) != 0;
+        let op = spec.opacity.clamp(0.35, 1.0);
+        let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
+        let gold = rgba(226, 182, 74, op);
+        let gold_bright = rgba(250, 214, 108, op);
+        let hole_col = rgba(8, 9, 11, 0.92 * op);
+
+        // Faceted angular magnesium outer body (exact Photo 3 Beast X silhouette!)
+        let body_geo = self.build_path(|sink| {
+            sink.BeginFigure(p(60.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(p(76.0, 6.0));
+            sink.AddLine(p(82.0, 10.0));
+            sink.AddLine(p(116.0, 26.0));
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(122.0, 48.0), point2: p(116.0, 88.0), point3: p(120.0, 128.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(124.0, 166.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(12.0, 166.0), point3: p(16.0, 128.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 88.0), point2: p(14.0, 48.0), point3: p(20.0, 26.0) });
+            sink.AddLine(p(54.0, 10.0));
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+
+        // Metallic GOLD side buttons M5 & M4 (Photo 3!)
+        for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
+            let y0 = if idx == 0 { 66.0 } else { 94.0 };
+            let rr = D2D1_ROUNDED_RECT {
+                rect: D2D_RECT_F { left: ox + 12.0 * s, top: oy + y0 * s, right: ox + 18.5 * s, bottom: oy + (y0 + 23.0) * s },
+                radiusX: 2.0 * s,
+                radiusY: 2.0 * s,
+            };
+            if let Some(b) = self.solid(if pressed { gold_bright } else { gold }) {
+                self.ctx.FillRoundedRectangle(&rr, &b);
+            }
+        }
+
+        // Matte magnesium charcoal gradient shell
+        if let Some(ref geo) = body_geo {
+            if let Some(g) = self.linear_grad(
+                p(14.0, 70.0),
+                p(122.0, 130.0),
+                &[
+                    (0.0, rgba(32, 33, 38, 0.98 * op)),
+                    (0.35, rgba(60, 62, 68, 0.98 * op)),
+                    (0.70, rgba(38, 40, 46, 0.98 * op)),
+                    (1.0, rgba(22, 23, 27, 0.98 * op)),
+                ],
+            ) {
+                self.ctx.FillGeometry(geo, &g, None);
+            }
+        }
+
+        // Active Gold LMB / RMB plates
+        if lmb {
+            if let Some(lg) = self.build_path(|sink| {
+                sink.BeginFigure(p(62.0, 8.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(62.0, 92.0));
+                sink.AddLine(p(19.0, 84.0));
+                sink.AddLine(p(20.0, 26.0));
+                sink.AddLine(p(54.0, 10.0));
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(226, 178, 62, 0.92 * op)) {
+                    self.ctx.FillGeometry(&lg, &b, None);
+                }
+            }
+        }
+        if rmb {
+            if let Some(rg) = self.build_path(|sink| {
+                sink.BeginFigure(p(74.0, 8.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(82.0, 10.0));
+                sink.AddLine(p(116.0, 26.0));
+                sink.AddLine(p(117.0, 84.0));
+                sink.AddLine(p(74.0, 92.0));
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(226, 178, 62, 0.92 * op)) {
+                    self.ctx.FillGeometry(&rg, &b, None);
+                }
+            }
+        }
+
+        // Signature WLMouse Beast X geometric weight-reduction cutouts (symmetrical triangles + ribs!)
+        let cutouts: &[&[(f32, f32)]] = &[
+            // Upper deck left/right triangular cutouts
+            &[(26.0, 64.0), (54.0, 58.0), (42.0, 86.0)],
+            &[(48.0, 88.0), (59.0, 62.0), (61.0, 90.0)],
+            &[(110.0, 64.0), (82.0, 58.0), (94.0, 86.0)],
+            &[(88.0, 88.0), (77.0, 62.0), (75.0, 90.0)],
+            // Mid-body chevron cutouts flanking center spine
+            &[(25.0, 102.0), (44.0, 106.0), (34.0, 130.0)],
+            &[(111.0, 102.0), (92.0, 106.0), (102.0, 130.0)],
+            // Lower palm wing cutouts
+            &[(24.0, 146.0), (38.0, 142.0), (36.0, 168.0)],
+            &[(112.0, 146.0), (98.0, 142.0), (100.0, 168.0)],
+        ];
+        if let Some(hb) = self.solid(hole_col) {
+            for poly in cutouts {
+                if let Some(cg) = self.build_path(|sink| {
+                    sink.BeginFigure(p(poly[0].0, poly[0].1), D2D1_FIGURE_BEGIN_FILLED);
+                    for &(px, py) in &poly[1..] {
+                        sink.AddLine(p(px, py));
+                    }
+                    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                }) {
+                    self.ctx.FillGeometry(&cg, &hb, None);
+                }
+            }
+        }
+
+        // Center curved split & magnesium body outline
+        if let Some(seam) = self.solid(rgba(10, 11, 14, 0.95 * op)) {
+            self.ctx.DrawLine(p(68.0, 10.0), p(68.0, 98.0), &seam, 1.8 * s, None);
+            if let Some(arc) = self.build_path(|sink| {
+                sink.BeginFigure(p(19.0, 84.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(42.0, 98.0), point2: p(94.0, 98.0), point3: p(117.0, 84.0) });
+                sink.EndFigure(windows::Win32::Graphics::Direct2D::Common::D2D1_FIGURE_END_OPEN);
+            }) {
+                self.ctx.DrawGeometry(&arc, &seam, 1.6 * s, Some(&self.stroke_round));
+            }
+        }
+        if let Some(ref geo) = body_geo {
+            if let Some(rim) = self.solid(rgba(196, 156, 62, 0.65 * op)) {
+                self.ctx.DrawGeometry(geo, &rim, 1.5 * s, Some(&self.stroke_round));
+            }
+        }
+
+        // Signature Gold-Rimmed Scroll Wheel (Photo 3!)
+        let wheel_active = mmb || state.scroll != 0;
+        let well_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 59.0 * s, top: oy + 22.0 * s, right: ox + 77.0 * s, bottom: oy + 58.0 * s },
+            radiusX: 6.5 * s,
+            radiusY: 6.5 * s,
+        };
+        if let Some(wb) = self.solid(rgba(10, 11, 14, 0.98 * op)) {
+            self.ctx.FillRoundedRectangle(&well_rr, &wb);
+        }
+        let wheel_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 61.5 * s, top: oy + 24.5 * s, right: ox + 74.5 * s, bottom: oy + 55.5 * s },
+            radiusX: 5.0 * s,
+            radiusY: 5.0 * s,
+        };
+        if let Some(b) = self.solid(if wheel_active { gold_bright } else { rgba(26, 28, 34, 0.98 * op) }) {
+            self.ctx.FillRoundedRectangle(&wheel_rr, &b);
+        }
+        if let Some(gr) = self.solid(gold) {
+            self.ctx.DrawRoundedRectangle(&wheel_rr, &gr, 1.8 * s, None);
+        }
+
+        // Iconic Gold Inverted Triangle Beast Emblem at center spine (y=103..115)
+        if let Some(tri) = self.build_path(|sink| {
+            sink.BeginFigure(p(61.0, 102.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(p(75.0, 102.0));
+            sink.AddLine(p(68.0, 114.0));
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        }) {
+            if let Some(gb) = self.solid(gold) {
+                self.ctx.FillGeometry(&tri, &gb, None);
+            }
+        }
+
+        if spec.show_mouse_radar {
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 148.0 * s,
+                26.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: gold,
+                    accent: gold_bright,
+                    dot_idle: rgba(255, 240, 198, op),
+                    active_stroke: rgba(255, 248, 224, op),
+                    bold_ring: false,
+                    crosshair: true,
+                },
+            );
+        }
+    }
+
+    /// Brand 9: Razer DeathAdder Black & Neon Green (Photo 4: Iconic flared front ergonomic wings,
+    /// stealth matte black shell, glowing Razer Toxic Green #44D62C scroll rails & palm glow).
+    unsafe fn draw_razer_deathadder(
+        &self,
+        ox: f32,
+        oy: f32,
+        s: f32,
+        state: &InputOverlayState,
+        spec: &OverlayRenderSpec,
+    ) {
+        let lmb = (state.mouse_mask & 1) != 0;
+        let rmb = (state.mouse_mask & 2) != 0;
+        let mmb = (state.mouse_mask & 4) != 0;
+        let m4 = (state.mouse_mask & 8) != 0;
+        let m5 = (state.mouse_mask & 16) != 0;
+        let op = spec.opacity.clamp(0.35, 1.0);
+        let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
+        let razer_green = rgba(68, 214, 44, op);
+        let razer_hi = rgba(154, 252, 136, op);
+
+        // Tiny front cable stub (exact Photo 4 detail!)
+        if let Some(cb) = self.solid(rgba(22, 24, 28, 0.95 * op)) {
+            self.ctx.DrawLine(p(68.0, 2.0), p(68.0, 12.0), &cb, 4.0 * s, None);
+        }
+
+        // Iconic Razer DeathAdder flared front shoulder wings + sculpted ergonomic waist
+        let body_geo = self.build_path(|sink| {
+            sink.BeginFigure(p(60.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(p(76.0, 10.0));
+            // Flared right wing curving wide at the front
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(96.0, 10.0), point2: p(116.0, 14.0), point3: p(126.0, 26.0) });
+            // Deep DeathAdder ergonomic waist pinch inward
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(124.0, 54.0), point2: p(115.0, 82.0), point3: p(118.0, 124.0) });
+            // Full rounded lower right palm
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(121.0, 166.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
+            // Rounded lower left palm
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(15.0, 166.0), point3: p(18.0, 124.0) });
+            // Left thumb groove up to flared left front wing
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(21.0, 82.0), point2: p(12.0, 54.0), point3: p(10.0, 26.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 14.0), point2: p(40.0, 10.0), point3: p(60.0, 10.0) });
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+
+        // Side buttons hugging left waist
+        for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
+            let y0 = if idx == 0 { 66.0 } else { 96.0 };
+            let rr = D2D1_ROUNDED_RECT {
+                rect: D2D_RECT_F { left: ox + 12.0 * s, top: oy + y0 * s, right: ox + 19.0 * s, bottom: oy + (y0 + 25.0) * s },
+                radiusX: 2.5 * s,
+                radiusY: 2.5 * s,
+            };
+            if let Some(b) = self.solid(if pressed { razer_green } else { rgba(24, 26, 30, 0.98 * op) }) {
+                self.ctx.FillRoundedRectangle(&rr, &b);
+            }
+        }
+
+        // Matte stealth-black sculpted shading
+        if let Some(ref geo) = body_geo {
+            if let Some(g) = self.linear_grad(
+                p(12.0, 80.0),
+                p(126.0, 110.0),
+                &[
+                    (0.0, rgba(20, 22, 26, 0.99 * op)),
+                    (0.32, rgba(50, 53, 60, 0.99 * op)),
+                    (0.68, rgba(32, 34, 40, 0.99 * op)),
+                    (1.0, rgba(14, 15, 18, 0.99 * op)),
+                ],
+            ) {
+                self.ctx.FillGeometry(geo, &g, None);
+            }
+        }
+
+        // Active Razer Green LMB / RMB flares
+        if lmb {
+            if let Some(lg) = self.build_path(|sink| {
+                sink.BeginFigure(p(64.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(64.0, 78.0));
+                sink.AddLine(p(17.0, 78.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(14.0, 56.0), point2: p(11.0, 40.0), point3: p(10.5, 26.0) });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 14.0), point2: p(40.0, 10.0), point3: p(64.0, 10.0) });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(68, 214, 44, 0.92 * op)) {
+                    self.ctx.FillGeometry(&lg, &b, None);
+                }
+            }
+        }
+        if rmb {
+            if let Some(rg) = self.build_path(|sink| {
+                sink.BeginFigure(p(72.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(96.0, 10.0), point2: p(116.0, 14.0), point3: p(125.5, 26.0) });
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(125.0, 40.0), point2: p(122.0, 56.0), point3: p(119.0, 78.0) });
+                sink.AddLine(p(72.0, 78.0));
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(68, 214, 44, 0.92 * op)) {
+                    self.ctx.FillGeometry(&rg, &b, None);
+                }
+            }
+        }
+
+        // DeathAdder continuous seamless top center groove (no horizontal cut — pure unibody!)
+        if let Some(seam) = self.solid(rgba(8, 9, 12, 0.95 * op)) {
+            self.ctx.DrawLine(p(68.0, 10.0), p(68.0, 96.0), &seam, 1.8 * s, None);
+        }
+        if let Some(ref geo) = body_geo {
+            if let Some(rim) = self.solid(rgba(68, 214, 44, 0.36 * op)) {
+                self.ctx.DrawGeometry(geo, &rim, 1.4 * s, Some(&self.stroke_round));
+            }
+        }
+
+        // Signature Razer Glowing Neon-Green Scroll Wheel Side Rails (Photo 4!)
+        let wheel_active = mmb || state.scroll != 0;
+        let well_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 59.0 * s, top: oy + 22.0 * s, right: ox + 77.0 * s, bottom: oy + 58.0 * s },
+            radiusX: 6.5 * s,
+            radiusY: 6.5 * s,
+        };
+        if let Some(wb) = self.solid(rgba(8, 9, 11, 0.98 * op)) {
+            self.ctx.FillRoundedRectangle(&well_rr, &wb);
+        }
+        // Twin glowing neon green rails flanking the wheel
+        if let Some(gb) = self.solid(razer_green) {
+            self.ctx.FillRectangle(&D2D_RECT_F { left: ox + 60.5 * s, top: oy + 24.5 * s, right: ox + 63.0 * s, bottom: oy + 55.5 * s }, &gb);
+            self.ctx.FillRectangle(&D2D_RECT_F { left: ox + 73.0 * s, top: oy + 24.5 * s, right: ox + 75.5 * s, bottom: oy + 55.5 * s }, &gb);
+        }
+        let wheel_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 63.0 * s, top: oy + 24.5 * s, right: ox + 73.0 * s, bottom: oy + 55.5 * s },
+            radiusX: 3.5 * s,
+            radiusY: 3.5 * s,
+        };
+        if let Some(b) = self.solid(if wheel_active { razer_green } else { rgba(24, 26, 30, 0.98 * op) }) {
+            self.ctx.FillRoundedRectangle(&wheel_rr, &b);
+        }
+
+        if spec.show_mouse_radar {
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 144.0 * s,
+                29.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: razer_green,
+                    accent: razer_hi,
+                    dot_idle: razer_green,
+                    active_stroke: rgba(235, 255, 232, op),
+                    bold_ring: true,
+                    crosshair: false,
+                },
+            );
+        }
+    }
+
+    /// Brand 10: Logitech G Pro X Superlight 2 Black (Photo 5: Smooth matte-black symmetrical
+    /// oval potato silhouette, separate crisp LMB/RMB plates, metallic-silver rim scroll wheel,
+    /// iconic glowing cyan DPI LED dot below split, and G-Pro cyan radar).
+    unsafe fn draw_superlight_mouse(
+        &self,
+        ox: f32,
+        oy: f32,
+        s: f32,
+        state: &InputOverlayState,
+        spec: &OverlayRenderSpec,
+    ) {
+        let lmb = (state.mouse_mask & 1) != 0;
+        let rmb = (state.mouse_mask & 2) != 0;
+        let mmb = (state.mouse_mask & 4) != 0;
+        let m4 = (state.mouse_mask & 8) != 0;
+        let m5 = (state.mouse_mask & 16) != 0;
+        let op = spec.opacity.clamp(0.35, 1.0);
+        let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
+        let g_cyan = rgba(0, 184, 252, op);
+        let g_hi = rgba(168, 236, 255, op);
+
+        // Smooth symmetrical G Pro X Superlight silhouette (Photo 5!)
+        let body_geo = self.build_path(|sink| {
+            sink.BeginFigure(p(68.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(98.0, 6.0), point2: p(116.0, 22.0), point3: p(118.0, 48.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(120.0, 80.0), point2: p(116.0, 102.0), point3: p(119.0, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(122.0, 168.0), point2: p(100.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(36.0, 194.0), point2: p(14.0, 168.0), point3: p(17.0, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 102.0), point2: p(16.0, 80.0), point3: p(18.0, 48.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 22.0), point2: p(38.0, 6.0), point3: p(68.0, 6.0) });
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+
+        // Sleek flush matte-black left side buttons
+        for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
+            let y0 = if idx == 0 { 66.0 } else { 95.0 };
+            let rr = D2D1_ROUNDED_RECT {
+                rect: D2D_RECT_F { left: ox + 12.5 * s, top: oy + y0 * s, right: ox + 19.0 * s, bottom: oy + (y0 + 24.0) * s },
+                radiusX: 2.5 * s,
+                radiusY: 2.5 * s,
+            };
+            if let Some(b) = self.solid(if pressed { g_cyan } else { rgba(22, 24, 28, 0.98 * op) }) {
+                self.ctx.FillRoundedRectangle(&rr, &b);
+            }
+        }
+
+        // Deep matte obsidian Superlight studio shading
+        if let Some(ref geo) = body_geo {
+            if let Some(g) = self.linear_grad(
+                p(16.0, 70.0),
+                p(120.0, 130.0),
+                &[
+                    (0.0, rgba(16, 17, 20, 0.99 * op)),
+                    (0.32, rgba(40, 43, 50, 0.99 * op)),
+                    (0.68, rgba(24, 26, 31, 0.99 * op)),
+                    (1.0, rgba(12, 13, 16, 0.99 * op)),
+                ],
+            ) {
+                self.ctx.FillGeometry(geo, &g, None);
+            }
+        }
+
+        if lmb {
+            if let Some(lg) = self.build_path(|sink| {
+                sink.BeginFigure(p(65.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(65.5, 86.0));
+                sink.AddLine(p(22.0, 86.0));
+                sink.AddLine(p(20.0, 44.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(22.0, 22.0), point2: p(39.0, 7.0), point3: p(65.5, 7.0) });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(0, 184, 252, 0.92 * op)) {
+                    self.ctx.FillGeometry(&lg, &b, None);
+                }
+            }
+        }
+        if rmb {
+            if let Some(rg) = self.build_path(|sink| {
+                sink.BeginFigure(p(70.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(97.0, 7.0), point2: p(114.0, 22.0), point3: p(116.0, 44.0) });
+                sink.AddLine(p(114.0, 86.0));
+                sink.AddLine(p(70.5, 86.0));
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }) {
+                if let Some(b) = self.solid(rgba(0, 184, 252, 0.92 * op)) {
+                    self.ctx.FillGeometry(&rg, &b, None);
+                }
+            }
+        }
+
+        // Crisp Superlight separate button deck seams
+        if let Some(seam) = self.solid(rgba(6, 7, 10, 0.98 * op)) {
+            self.ctx.DrawLine(p(68.0, 6.5), p(68.0, 87.0), &seam, 1.6 * s, None);
+            if let Some(deck) = self.build_path(|sink| {
+                sink.BeginFigure(p(20.5, 32.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(22.0, 82.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(22.5, 86.0), point2: p(26.0, 87.5), point3: p(31.0, 87.5) });
+                sink.AddLine(p(105.0, 87.5));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(110.0, 87.5), point2: p(113.5, 86.0), point3: p(114.0, 82.0) });
+                sink.AddLine(p(115.5, 32.0));
+                sink.EndFigure(windows::Win32::Graphics::Direct2D::Common::D2D1_FIGURE_END_OPEN);
+            }) {
+                self.ctx.DrawGeometry(&deck, &seam, 1.4 * s, Some(&self.stroke_round));
+            }
+        }
+        if let Some(ref geo) = body_geo {
+            if let Some(rim) = self.solid(rgba(255, 255, 255, 0.22 * op)) {
+                self.ctx.DrawGeometry(geo, &rim, 1.4 * s, Some(&self.stroke_round));
+            }
+        }
+
+        // Signature Two-Tone Silver-Rimmed Superlight Scroll Wheel (Photo 5!)
+        let wheel_active = mmb || state.scroll != 0;
+        let well_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 59.5 * s, top: oy + 24.0 * s, right: ox + 76.5 * s, bottom: oy + 58.0 * s },
+            radiusX: 6.5 * s,
+            radiusY: 6.5 * s,
+        };
+        if let Some(wb) = self.solid(rgba(8, 9, 12, 0.99 * op)) {
+            self.ctx.FillRoundedRectangle(&well_rr, &wb);
+        }
+        if let Some(silver) = self.solid(rgba(210, 215, 224, 0.92 * op)) {
+            self.ctx.FillRectangle(&D2D_RECT_F { left: ox + 61.5 * s, top: oy + 26.5 * s, right: ox + 63.8 * s, bottom: oy + 55.5 * s }, &silver);
+            self.ctx.FillRectangle(&D2D_RECT_F { left: ox + 72.2 * s, top: oy + 26.5 * s, right: ox + 74.5 * s, bottom: oy + 55.5 * s }, &silver);
+        }
+        let tread_rr = D2D1_ROUNDED_RECT {
+            rect: D2D_RECT_F { left: ox + 63.5 * s, top: oy + 26.5 * s, right: ox + 72.5 * s, bottom: oy + 55.5 * s },
+            radiusX: 3.0 * s,
+            radiusY: 3.0 * s,
+        };
+        if let Some(b) = self.solid(if wheel_active { g_cyan } else { rgba(24, 26, 31, 0.98 * op) }) {
+            self.ctx.FillRoundedRectangle(&tread_rr, &b);
+        }
+
+        // Iconic Glowing Cyan-Blue DPI LED Dot centered below button deck (Photo 5!)
+        if let Some(halo) = self.solid(rgba(0, 184, 252, 0.35 * op)) {
+            self.ctx.FillEllipse(&D2D1_ELLIPSE { point: p(68.0, 99.0), radiusX: 5.2 * s, radiusY: 5.2 * s }, &halo);
+        }
+        if let Some(led) = self.solid(g_hi) {
+            self.ctx.FillEllipse(&D2D1_ELLIPSE { point: p(68.0, 99.0), radiusX: 2.6 * s, radiusY: 2.6 * s }, &led);
+        }
+
+        if spec.show_mouse_radar {
+            self.draw_mouse_radar(
+                ox + 68.0 * s,
+                oy + 146.0 * s,
+                28.0 * s,
+                s,
+                state,
+                &RadarStyle {
+                    ring: rgba(180, 192, 210, 0.78 * op),
+                    accent: g_cyan,
+                    dot_idle: g_hi,
+                    active_stroke: rgba(232, 248, 255, op),
+                    bold_ring: true,
+                    crosshair: false,
+                },
+            );
+        } else if let (Some(fmt), Some(tb)) = (
+            self.make_font("Bahnschrift", 28.0 * s, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STRETCH_NORMAL),
+            self.solid(rgba(148, 156, 170, 0.72 * op)),
+        ) {
+            self.draw_centered_text(
+                "G",
+                D2D_RECT_F { left: ox + 46.0 * s, top: oy + 128.0 * s, right: ox + 90.0 * s, bottom: oy + 166.0 * s },
+                &fmt,
+                &tb,
+            );
         }
     }
 
@@ -2049,88 +2299,49 @@ impl D2dOverlayRenderer {
         rr: f32,
         s: f32,
         state: &InputOverlayState,
-        pal: &MousePalette,
+        rs: &RadarStyle,
     ) {
         let mouse_moving =
             (state.mouse_x * state.mouse_x + state.mouse_y * state.mouse_y).sqrt() > 0.08;
 
-        let ring_w = (if pal.bold_ring { 3.4 } else { 1.9 }) * s;
-        if let Some(st) = self.solid(pal.radar_ring) {
+        let ring_w = (if rs.bold_ring { 3.2 } else { 1.9 }) * s;
+        if let Some(st) = self.solid(rs.ring) {
             self.ctx.DrawEllipse(
-                &D2D1_ELLIPSE {
-                    point: pt(rcx, rcy),
-                    radiusX: rr,
-                    radiusY: rr,
-                },
+                &D2D1_ELLIPSE { point: pt(rcx, rcy), radiusX: rr, radiusY: rr },
                 &st,
                 ring_w,
                 None,
             );
         }
 
-        if pal.crosshair {
-            let mut ax_col = pal.radar_ring;
+        if rs.crosshair {
+            let mut ax_col = rs.ring;
             ax_col.a *= 0.35;
             if let Some(ax) = self.solid(ax_col) {
-                self.ctx.DrawLine(
-                    pt(rcx - rr + 4.0 * s, rcy),
-                    pt(rcx + rr - 4.0 * s, rcy),
-                    &ax,
-                    1.0 * s,
-                    None,
-                );
-                self.ctx.DrawLine(
-                    pt(rcx, rcy - rr + 4.0 * s),
-                    pt(rcx, rcy + rr - 4.0 * s),
-                    &ax,
-                    1.0 * s,
-                    None,
-                );
+                self.ctx.DrawLine(pt(rcx - rr + 4.0 * s, rcy), pt(rcx + rr - 4.0 * s, rcy), &ax, 1.0 * s, None);
+                self.ctx.DrawLine(pt(rcx, rcy - rr + 4.0 * s), pt(rcx, rcy + rr - 4.0 * s), &ax, 1.0 * s, None);
             }
         }
 
-        let travel = rr - (if pal.bold_ring { 8.0 } else { 6.0 }) * s;
+        let travel = rr - (if rs.bold_ring { 8.0 } else { 6.0 }) * s;
         let dot_x = rcx + state.mouse_x * travel;
         let dot_y = rcy + state.mouse_y * travel;
 
         if mouse_moving {
-            if let Some(line) = self.solid(pal.accent) {
-                self.ctx.DrawLine(
-                    pt(rcx, rcy),
-                    pt(dot_x, dot_y),
-                    &line,
-                    2.4 * s,
-                    Some(&self.stroke_round),
-                );
+            if let Some(line) = self.solid(rs.accent) {
+                self.ctx.DrawLine(pt(rcx, rcy), pt(dot_x, dot_y), &line, 2.4 * s, Some(&self.stroke_round));
             }
         }
 
-        let dot_r = (if pal.bold_ring {
-            6.2
-        } else if mouse_moving {
-            5.4
-        } else {
-            4.5
-        }) * s;
-        let dot_col = if mouse_moving { pal.accent } else { pal.dot_idle };
+        let dot_r = (if rs.bold_ring { 6.0 } else if mouse_moving { 5.4 } else { 4.5 }) * s;
+        let dot_col = if mouse_moving { rs.accent } else { rs.dot_idle };
         if let Some(db) = self.solid(dot_col) {
-            self.ctx.FillEllipse(
-                &D2D1_ELLIPSE {
-                    point: pt(dot_x, dot_y),
-                    radiusX: dot_r,
-                    radiusY: dot_r,
-                },
-                &db,
-            );
+            self.ctx.FillEllipse(&D2D1_ELLIPSE { point: pt(dot_x, dot_y), radiusX: dot_r, radiusY: dot_r }, &db);
         }
         if mouse_moving {
-            if let Some(db_rim) = self.solid(pal.active_stroke) {
+            if let Some(db_rim) = self.solid(rs.active_stroke) {
                 self.ctx.DrawEllipse(
-                    &D2D1_ELLIPSE {
-                        point: pt(dot_x, dot_y),
-                        radiusX: dot_r,
-                        radiusY: dot_r,
-                    },
+                    &D2D1_ELLIPSE { point: pt(dot_x, dot_y), radiusX: dot_r, radiusY: dot_r },
                     &db_rim,
                     1.2 * s,
                     None,
@@ -2152,11 +2363,11 @@ mod tests {
             "chronix-crimson",
             "minimal-ghost",
             "arcade-contrast",
-            "arctic-white",
-            "carbon-mech",
-            "stealth-outline",
-            "obsidian-gold",
-            "cyber-ice",
+            "atk-f1",
+            "scyrox",
+            "wlmouse",
+            "razer",
+            "superlight",
         ];
         let mouse_styles = [
             "tapered-wire",
@@ -2164,11 +2375,11 @@ mod tests {
             "chronix-taper",
             "ghost-ergo",
             "arcade-lr",
-            "arctic-pro",
-            "sym-pro",
-            "stealth-wire",
-            "gold-taper",
-            "ice-ergo",
+            "atk-f1",
+            "scyrox",
+            "wlmouse",
+            "razer",
+            "superlight",
         ];
         for kb in kb_styles {
             for ms in mouse_styles {
