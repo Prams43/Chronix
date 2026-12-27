@@ -1,4 +1,5 @@
 use crate::valorant_kill::KillfeedRoiFrame;
+use serde::Serialize;
 use std::time::{Duration, Instant};
 use windows::core::Interface;
 use windows::Win32::Foundation::{HMODULE, LUID, RECT};
@@ -29,6 +30,100 @@ use windows::Win32::Graphics::Dxgi::{
 };
 
 const NV12_POOL_SIZE: usize = 8;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayInfo {
+    pub id: String,
+    pub label: String,
+    pub adapter_name: String,
+    pub width: u32,
+    pub height: u32,
+    pub left: i32,
+    pub top: i32,
+    pub is_primary: bool,
+    #[serde(skip)]
+    pub hmonitor: isize,
+}
+
+/// List every active Windows monitor across all DXGI GPU adapters (NVIDIA RTX, AMD Radeon, Intel).
+pub fn list_displays() -> Vec<DisplayInfo> {
+    let mut results = Vec::new();
+    let mut seen_ids: Vec<String> = Vec::new();
+    unsafe {
+        let Ok(factory): Result<IDXGIFactory1, _> = CreateDXGIFactory1() else {
+            return results;
+        };
+        for a_idx in 0..16 {
+            let Ok(adapter) = factory.EnumAdapters1(a_idx) else {
+                break;
+            };
+            let Ok(a_desc) = adapter.GetDesc1() else {
+                continue;
+            };
+            let name_len = a_desc
+                .Description
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(a_desc.Description.len());
+            let adapter_name = String::from_utf16_lossy(&a_desc.Description[..name_len]);
+
+            for o_idx in 0..16 {
+                let Ok(output) = adapter.EnumOutputs(o_idx) else {
+                    break;
+                };
+                let Ok(o_desc) = output.GetDesc() else {
+                    continue;
+                };
+                if !o_desc.AttachedToDesktop.as_bool() {
+                    continue;
+                }
+                let dev_len = o_desc
+                    .DeviceName
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(o_desc.DeviceName.len());
+                let id = String::from_utf16_lossy(&o_desc.DeviceName[..dev_len]);
+                if seen_ids.contains(&id) {
+                    continue;
+                }
+                seen_ids.push(id.clone());
+                let r = o_desc.DesktopCoordinates;
+                let width = (r.right - r.left).max(0) as u32;
+                let height = (r.bottom - r.top).max(0) as u32;
+                let is_primary = r.left <= 0 && r.right > 0 && r.top <= 0 && r.bottom > 0;
+                let short_id = id.strip_prefix(r"\\.\").unwrap_or(&id);
+                let label = format!(
+                    "{short_id}{} ({width}x{height} - {adapter_name})",
+                    if is_primary { " [Primary]" } else { "" }
+                );
+                results.push(DisplayInfo {
+                    id,
+                    label,
+                    adapter_name: adapter_name.clone(),
+                    width,
+                    height,
+                    left: r.left,
+                    top: r.top,
+                    is_primary,
+                    hmonitor: o_desc.Monitor.0 as isize,
+                });
+            }
+        }
+    }
+    results.sort_by(|a, b| b.is_primary.cmp(&a.is_primary).then(a.id.cmp(&b.id)));
+    results
+}
+
+pub fn resolve_hmonitor_for_display(display_id: &str) -> Option<isize> {
+    if display_id.is_empty() || display_id.eq_ignore_ascii_case("auto") {
+        return None;
+    }
+    list_displays()
+        .into_iter()
+        .find(|d| d.id.eq_ignore_ascii_case(display_id))
+        .map(|d| d.hmonitor)
+}
 
 /// Optional hidden GPU BGRA input-overlay texture (rendered directly by Direct2D + DirectWrite)
 /// to composite straight onto the recorded NV12 video frame on GPU.
@@ -78,6 +173,9 @@ pub struct NativeGpuCapture {
     pub out_width: u32,
     pub out_height: u32,
     pub stretch_to_16_9: bool,
+    pub capture_display: String,
+    pub active_display_name: String,
+    pub target_hmonitor: Option<isize>,
     pub adapter_name: String,
 }
 
@@ -102,16 +200,20 @@ fn score_output_rect(attached: bool, rect: RECT, matches_preferred_luid: bool) -
     score
 }
 
-/// Enumerate a fresh `IDXGIFactory1` across ALL adapters and ALL outputs to find the active
-/// Windows Primary Monitor (`DesktopCoordinates` containing `(0, 0)` and `AttachedToDesktop == true`).
-/// Survives Device Manager "Disable Monitor" (True Stretch), multi-monitor setups, and MUX switches.
+/// Enumerate a fresh `IDXGIFactory1` across ALL adapters and ALL outputs to find the best active monitor:
+/// - Explicit `display_filter` (e.g. `\\.\DISPLAY2`) wins unconditionally.
+/// - Otherwise `target_hmonitor` (from the active game window!) wins unconditionally.
+/// - Otherwise prefers Primary Monitor `(0, 0)` + discrete GPU (NVIDIA RTX / AMD dGPU over iGPU).
 unsafe fn find_primary_dxgi_output(
     preferred_luid: Option<LUID>,
-) -> Result<(IDXGIAdapter1, IDXGIOutput1, LUID, String), String> {
+    display_filter: &str,
+    target_hmonitor: Option<isize>,
+) -> Result<(IDXGIAdapter1, IDXGIOutput1, LUID, String, String), String> {
     let factory: IDXGIFactory1 =
         CreateDXGIFactory1().map_err(|e| format!("CreateDXGIFactory1 failed: {e}"))?;
 
-    let mut best: Option<(i32, IDXGIAdapter1, IDXGIOutput1, LUID, String)> = None;
+    let explicit_display = !display_filter.is_empty() && !display_filter.eq_ignore_ascii_case("auto");
+    let mut best: Option<(i32, IDXGIAdapter1, IDXGIOutput1, LUID, String, String)> = None;
 
     for a_idx in 0..16 {
         let Ok(adapter) = factory.EnumAdapters1(a_idx) else {
@@ -122,6 +224,7 @@ unsafe fn find_primary_dxgi_output(
         };
         let luid = a_desc.AdapterLuid;
         let matches_pref = preferred_luid.map(|p| luid_eq(p, luid)).unwrap_or(false);
+        let is_discrete = a_desc.DedicatedVideoMemory >= 512 * 1024 * 1024;
         let name_len = a_desc
             .Description
             .iter()
@@ -139,7 +242,7 @@ unsafe fn find_primary_dxgi_output(
             let Ok(o_desc) = out1.GetDesc() else {
                 continue;
             };
-            let score = score_output_rect(
+            let mut score = score_output_rect(
                 o_desc.AttachedToDesktop.as_bool(),
                 o_desc.DesktopCoordinates,
                 matches_pref,
@@ -147,20 +250,65 @@ unsafe fn find_primary_dxgi_output(
             if score < 0 {
                 continue;
             }
+            if is_discrete {
+                score += 250;
+            }
+            let dev_len = o_desc
+                .DeviceName
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(o_desc.DeviceName.len());
+            let dev_name = String::from_utf16_lossy(&o_desc.DeviceName[..dev_len]);
+
+            if explicit_display && dev_name.eq_ignore_ascii_case(display_filter) {
+                score += 10000;
+            } else if let Some(hm) = target_hmonitor {
+                if (o_desc.Monitor.0 as isize) == hm {
+                    score += 5000;
+                }
+            }
+
             if best.as_ref().map(|b| score > b.0).unwrap_or(true) {
-                best = Some((score, adapter.clone(), out1, luid, adapter_name.clone()));
+                best = Some((score, adapter.clone(), out1, luid, adapter_name.clone(), dev_name));
             }
         }
     }
 
-    best.map(|(_, a, o, l, n)| (a, o, l, n))
+    best.map(|(_, a, o, l, n, d)| (a, o, l, n, d))
         .ok_or_else(|| "Tidak ditemukan monitor/adapter DXGI aktif".to_string())
 }
 
 impl NativeGpuCapture {
-    pub fn new(out_width: u32, out_height: u32, stretch_to_16_9: bool) -> Result<Self, String> {
+    pub fn new(
+        out_width: u32,
+        out_height: u32,
+        stretch_to_16_9: bool,
+        capture_display: &str,
+    ) -> Result<Self, String> {
+        Self::new_internal(out_width, out_height, stretch_to_16_9, capture_display, true)
+    }
+
+    /// Initialize GPU D3D11 + VideoProcessor WITHOUT acquiring DXGI Desktop Duplication
+    /// (used by Windows Graphics Capture so WGC works even if DXGI duplication is unavailable).
+    pub fn new_for_wgc(
+        out_width: u32,
+        out_height: u32,
+        stretch_to_16_9: bool,
+        capture_display: &str,
+    ) -> Result<Self, String> {
+        Self::new_internal(out_width, out_height, stretch_to_16_9, capture_display, false)
+    }
+
+    fn new_internal(
+        out_width: u32,
+        out_height: u32,
+        stretch_to_16_9: bool,
+        capture_display: &str,
+        init_duplication: bool,
+    ) -> Result<Self, String> {
         unsafe {
-            let (adapter, output1, adapter_luid, adapter_name) = find_primary_dxgi_output(None)?;
+            let (adapter, output1, adapter_luid, adapter_name, active_display_name) =
+                find_primary_dxgi_output(None, capture_display, None)?;
 
             let feature_levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
             let mut device_opt: Option<ID3D11Device> = None;
@@ -250,11 +398,42 @@ impl NativeGpuCapture {
                 out_width,
                 out_height,
                 stretch_to_16_9,
+                capture_display: capture_display.to_string(),
+                active_display_name,
+                target_hmonitor: None,
                 adapter_name,
             };
 
-            cap.ensure_duplication()?;
+            if init_duplication {
+                cap.ensure_duplication()?;
+            }
             Ok(cap)
+        }
+    }
+
+    /// In "auto" display mode, dynamically switch DXGI capture to whichever monitor (`HMONITOR`)
+    /// is currently displaying the active game window (essential for 2-monitor & RTX/AMD setups!).
+    pub fn sync_target_monitor(&mut self, desired_hmonitor: Option<isize>) {
+        if !self.capture_display.eq_ignore_ascii_case("auto") {
+            return;
+        }
+        let Some(hm) = desired_hmonitor else {
+            return;
+        };
+        if self.target_hmonitor == Some(hm) {
+            return;
+        }
+        let current_hm = unsafe {
+            self.output1
+                .GetDesc()
+                .ok()
+                .map(|d| d.Monitor.0 as isize)
+        };
+        self.target_hmonitor = Some(hm);
+        if current_hm != Some(hm) {
+            // Trigger clean re-bind to the game's active monitor on the next frame
+            self.duplication = None;
+            self.consecutive_dupl_failures = 0;
         }
     }
 
@@ -280,24 +459,39 @@ impl NativeGpuCapture {
                 return Err("D3D11 device removed".into());
             }
 
-            // 1. Fast path: try duplicating the current output directly (Alt-Tab / normal res change)
-            if let Ok(dupl) = self.output1.DuplicateOutput(&self.device) {
-                self.duplication = Some(dupl);
-                self.consecutive_dupl_failures = 0;
-                return Ok(());
+            // 1. Fast path: if we don't need to switch monitor, try duplicating current output directly
+            let current_matches_target = self.target_hmonitor.map(|hm| {
+                self.output1
+                    .GetDesc()
+                    .ok()
+                    .map(|d| (d.Monitor.0 as isize) == hm && d.AttachedToDesktop.as_bool())
+                    .unwrap_or(false)
+            }).unwrap_or(true);
+
+            if current_matches_target {
+                if let Ok(dupl) = self.output1.DuplicateOutput(&self.device) {
+                    self.duplication = Some(dupl);
+                    self.consecutive_dupl_failures = 0;
+                    return Ok(());
+                }
             }
 
-            // 2. Topology-change path (Disable Monitor True Stretch / Enable Monitor / Display swap):
-            // Create a fresh IDXGIFactory1 and re-locate the live Windows Primary Monitor!
-            match find_primary_dxgi_output(Some(self.adapter_luid)) {
-                Ok((_fresh_adapter, fresh_out1, fresh_luid, _fresh_name)) => {
+            // 2. Topology-change path (Disable Monitor True Stretch / Game Monitor switch / MUX):
+            // Create a fresh IDXGIFactory1 and re-locate the live target monitor!
+            match find_primary_dxgi_output(
+                Some(self.adapter_luid),
+                &self.capture_display,
+                self.target_hmonitor,
+            ) {
+                Ok((_fresh_adapter, fresh_out1, fresh_luid, _fresh_name, fresh_dev)) => {
                     if !luid_eq(fresh_luid, self.adapter_luid) {
-                        // Primary display moved to another GPU (e.g. NVIDIA Advanced Optimus / MUX)
+                        // Target display moved to another GPU (e.g. AMD iGPU -> NVIDIA RTX!)
                         self.needs_full_recreate = true;
-                        return Err("Primary display moved to another GPU adapter".into());
+                        return Err("Target display moved to another GPU adapter".into());
                     }
 
                     self.output1 = fresh_out1;
+                    self.active_display_name = fresh_dev;
                     // Clear cached VideoProcessor & desktop texture so new True Stretch dims bind cleanly
                     self.vp = None;
                     self.vp_enum = None;
@@ -724,6 +918,81 @@ impl NativeGpuCapture {
         Ok(self.nv12_pool[self.pool_idx].clone())
     }
 
+    /// Process an external GPU BGRA texture (from Windows Graphics Capture Monitor / Game Window)
+    /// through our exact same GPU 16:9 stretch + Direct2D Input Overlay + Killfeed ROI + NV12 pipeline!
+    pub fn process_external_bgra_frame(
+        &mut self,
+        src_tex: &ID3D11Texture2D,
+        sample_killfeed_roi: bool,
+        overlay: Option<&OverlayFrameRef<'_>>,
+    ) -> Result<(Option<ID3D11Texture2D>, Option<KillfeedRoiFrame>), String> {
+        unsafe {
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            src_tex.GetDesc(&mut desc);
+            if desc.Width < 16 || desc.Height < 16 {
+                return Ok((self.last_nv12_frame_or_recomposite(overlay), None));
+            }
+
+            let roi = if sample_killfeed_roi && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM {
+                self.extract_killfeed_roi(src_tex, desc.Width, desc.Height)
+            } else {
+                None
+            };
+
+            if overlay.is_some() && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM {
+                if self.last_desktop_tex.is_none()
+                    || self.last_desktop_dims != (desc.Width, desc.Height)
+                {
+                    let copy_desc = D3D11_TEXTURE2D_DESC {
+                        Width: desc.Width,
+                        Height: desc.Height,
+                        MipLevels: 1,
+                        ArraySize: 1,
+                        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                        Usage: D3D11_USAGE_DEFAULT,
+                        BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+                        CPUAccessFlags: 0,
+                        MiscFlags: 0,
+                    };
+                    let mut cached: Option<ID3D11Texture2D> = None;
+                    if self.device.CreateTexture2D(&copy_desc, None, Some(&mut cached)).is_ok() {
+                        self.last_desktop_tex = cached;
+                        self.last_desktop_dims = (desc.Width, desc.Height);
+                    }
+                }
+                if let Some(ref cached) = self.last_desktop_tex {
+                    self.context.CopyResource(cached, src_tex);
+                }
+            }
+
+            let nv12 = self.blt_desktop_to_nv12(src_tex, desc.Width, desc.Height, overlay)?;
+            Ok((Some(nv12), roi))
+        }
+    }
+
+    /// Return the cached NV12 frame on idle ticks, re-compositing live 60 FPS overlay animations if dirty.
+    pub fn last_nv12_frame_or_recomposite(
+        &mut self,
+        overlay: Option<&OverlayFrameRef<'_>>,
+    ) -> Option<ID3D11Texture2D> {
+        unsafe {
+            if let (Some(ov), Some(cached)) = (overlay, self.last_desktop_tex.clone()) {
+                if ov.dirty {
+                    let (cw, ch) = self.last_desktop_dims;
+                    if let Ok(nv12) = self.blt_desktop_to_nv12(&cached, cw, ch, Some(ov)) {
+                        return Some(nv12);
+                    }
+                }
+            }
+        }
+        if self.has_valid_frame {
+            Some(self.nv12_pool[self.pool_idx].clone())
+        } else {
+            None
+        }
+    }
+
     /// Acquire the latest desktop/game frame on GPU, convert BGRA -> NV12 + stretch 16:9 on GPU,
     /// optionally composite a hidden BGRA input overlay directly into the recorded video frame,
     /// and optionally extract the tiny top-right killfeed ROI for Vanguard-safe auto-clip detection.
@@ -973,7 +1242,7 @@ mod tests {
     #[test]
     #[ignore]
     fn live_gpu_overlay_composite_test() {
-        let mut cap = NativeGpuCapture::new(1280, 720, true).expect("NativeGpuCapture init");
+        let mut cap = NativeGpuCapture::new(1280, 720, true, "auto").expect("NativeGpuCapture init");
         let mut renderer = D2dOverlayRenderer::new(&cap.device).expect("D2dOverlayRenderer init");
         let input = InputOverlayState {
             keys_mask: (1 << 8) | (1 << 15), // W + D active

@@ -44,6 +44,14 @@ fn default_post_kill_sec() -> u64 {
     3
 }
 
+fn default_capture_method() -> String {
+    "dxgi".to_string()
+}
+
+fn default_capture_display() -> String {
+    "auto".to_string()
+}
+
 fn default_overlay_style() -> String {
     "slant-wire".to_string()
 }
@@ -94,6 +102,13 @@ pub struct AppSettings {
     /// Stretch non-16:9 resolutions (e.g. 4:3 / 5:4 Valorant stretched res) to full 16:9 without black bars.
     #[serde(default = "default_true")]
     pub stretch_to_16_9: bool,
+    /// Video capture backend: "dxgi" (zero-copy display), "wgc-monitor" (Windows Graphics Capture monitor),
+    /// or "wgc-window" (Windows Graphics Capture active game window — prevents desktop-behind-game on RTX/Optimus).
+    #[serde(default = "default_capture_method")]
+    pub capture_method: String,
+    /// Target monitor device name (e.g. "\\\\.\\DISPLAY1") or "auto" to follow the active game monitor.
+    #[serde(default = "default_capture_display")]
+    pub capture_display: String,
     /// Automatically clip VALORANT kill moments (100% Vanguard-safe pixel-only killfeed detection).
     #[serde(default = "default_true")]
     pub auto_clip_valorant_kills: bool,
@@ -195,6 +210,8 @@ impl Default for AppSettings {
             codec: VideoCodec::H264,
             scale_height: 1080,
             stretch_to_16_9: true,
+            capture_method: default_capture_method(),
+            capture_display: default_capture_display(),
             auto_clip_valorant_kills: true,
             auto_clip_min_kills: 1,
             auto_clip_pre_seconds: 6,
@@ -303,6 +320,13 @@ impl AppSettings {
         self.auto_clip_post_seconds = self.auto_clip_post_seconds.clamp(2, 15);
         if self.save_hotkey.trim().is_empty() {
             self.save_hotkey = "Alt+F8".to_string();
+        }
+        const VALID_CAPTURE_METHODS: &[&str] = &["dxgi", "wgc-monitor", "wgc-window"];
+        if !VALID_CAPTURE_METHODS.contains(&self.capture_method.as_str()) {
+            self.capture_method = default_capture_method();
+        }
+        if self.capture_display.trim().is_empty() {
+            self.capture_display = default_capture_display();
         }
         self.overlay_scale = self.overlay_scale.clamp(0.5, 1.6);
         self.overlay_opacity = self.overlay_opacity.clamp(0.35, 1.0);

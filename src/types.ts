@@ -1,5 +1,17 @@
 export type EncoderPreference = "auto" | "nvenc" | "qsv" | "amf" | "cpu";
 export type VideoCodec = "h264" | "hevc";
+export type CaptureMethod = "dxgi" | "wgc-monitor" | "wgc-window";
+
+export interface DisplayInfo {
+  id: string;
+  label: string;
+  adapterName: string;
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  isPrimary: boolean;
+}
 
 export type OverlayKeyboardStyleId =
   | "slant-wire"
@@ -57,6 +69,8 @@ export interface AppSettings {
   codec: VideoCodec;
   scaleHeight: number;
   stretchTo169: boolean;
+  captureMethod: CaptureMethod;
+  captureDisplay: string;
   autoClipValorantKills: boolean;
   autoClipMinKills: number;
   autoClipPreSeconds: number;

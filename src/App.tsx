@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   codec: "h264",
   scaleHeight: 1080,
   stretchTo169: true,
+  captureMethod: "dxgi",
+  captureDisplay: "auto",
   autoClipValorantKills: true,
   autoClipMinKills: 1,
   autoClipPreSeconds: 6,

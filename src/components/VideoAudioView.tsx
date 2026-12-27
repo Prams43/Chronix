@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Save, ChevronDown } from "lucide-react";
 import {
   AppSettings,
+  CaptureMethod,
+  DisplayInfo,
   EncoderProbeResult,
   EncoderPreference,
   VideoCodec,
   estimateRamMb,
   formatDuration,
 } from "../types";
+
+function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
 
 interface Props {
   settings: AppSettings;
@@ -44,11 +51,33 @@ const QUALITY_PRESETS = [
 
 export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => {
   const [draft, setDraft] = useState<AppSettings>(settings);
+  const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      setDisplays([
+        {
+          id: "\\\\.\\DISPLAY1",
+          label: "DISPLAY1 [Primary] (1920x1080 - GPU)",
+          adapterName: "GPU",
+          width: 1920,
+          height: 1080,
+          left: 0,
+          top: 0,
+          isPrimary: true,
+        },
+      ]);
+      return;
+    }
+    invoke<DisplayInfo[]>("list_displays")
+      .then((list) => setDisplays(list))
+      .catch(() => {});
+  }, []);
 
   const isDirty =
     draft.lookbackSeconds !== settings.lookbackSeconds ||
@@ -56,6 +85,8 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
     draft.fps !== settings.fps ||
     draft.bitrateMbps !== settings.bitrateMbps ||
     draft.stretchTo169 !== settings.stretchTo169 ||
+    draft.captureMethod !== settings.captureMethod ||
+    draft.captureDisplay !== settings.captureDisplay ||
     draft.captureSystemAudio !== settings.captureSystemAudio ||
     draft.captureMic !== settings.captureMic ||
     draft.systemVolume !== settings.systemVolume ||
@@ -76,7 +107,7 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
   const estRam = estimateRamMb(draft.bitrateMbps, draft.lookbackSeconds);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-5 px-7 py-6">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-4 px-7 py-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -104,12 +135,12 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
           aria-label="Video capture settings"
           className="c-panel col-span-12 flex flex-col divide-y divide-rule p-5 lg:col-span-7"
         >
-          <div className="pb-5">
+          <div className="pb-4">
             <h2 className="text-sm font-semibold text-ink">Quality profile</h2>
             <p className="mt-0.5 text-xs text-muted">
               One-click presets for resolution, frame rate, and bitrate.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quality presets">
+            <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Quality presets">
               {QUALITY_PRESETS.map((preset) => {
                 const active =
                   draft.scaleHeight === preset.scaleHeight &&
@@ -138,7 +169,46 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 py-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 py-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="va-method" className="mb-1.5 block text-xs font-medium text-muted">
+                Capture engine
+              </label>
+              <select
+                id="va-method"
+                value={draft.captureMethod}
+                onChange={(e) =>
+                  setDraft({ ...draft, captureMethod: e.target.value as CaptureMethod })
+                }
+                className="c-field"
+              >
+                <option value="dxgi">DXGI Zero-Copy (Default)</option>
+                <option value="wgc-window">Game Window WGC (Best for RTX / True Stretch)</option>
+                <option value="wgc-monitor">Monitor WGC (Windows 10/11 Capture)</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="va-display" className="mb-1.5 block text-xs font-medium text-muted">
+                Target display
+              </label>
+              <select
+                id="va-display"
+                value={draft.captureDisplay}
+                onChange={(e) => setDraft({ ...draft, captureDisplay: e.target.value })}
+                className="c-field"
+              >
+                <option value="auto">Auto (follow active game monitor)</option>
+                {displays.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-3">
             <div>
               <label htmlFor="va-res" className="mb-1.5 block text-xs font-medium text-muted">
                 Resolution
@@ -193,7 +263,7 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
             </div>
           </div>
 
-          <div className="py-5">
+          <div className="py-4">
             <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
               <label htmlFor="va-lookback" className="text-sm font-medium text-ink">
                 Replay lookback duration
@@ -226,7 +296,7 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between gap-6 pt-5">
+          <label className="flex cursor-pointer items-center justify-between gap-6 pt-4">
             <div>
               <span className="block text-sm font-medium text-ink">
                 Stretch 4:3 or 5:4 to 16:9 fullscreen

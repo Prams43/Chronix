@@ -14,10 +14,12 @@ pub mod settings;
 pub mod single_instance;
 pub mod tray;
 pub mod valorant_kill;
+pub mod wgc_capture;
 
 use clips::ClipItem;
 use hotkey::HotkeyManager;
 use input_overlay::InputOverlayTracker;
+use native_capture::DisplayInfo;
 use parking_lot::Mutex;
 use recorder::{EncoderProbeResult, RecorderStatus, ReplayRecorder, SavedClipResult};
 use settings::AppSettings;
@@ -120,6 +122,8 @@ async fn save_settings(
         || prev.codec != new_settings.codec
         || prev.scale_height != new_settings.scale_height
         || prev.stretch_to_16_9 != new_settings.stretch_to_16_9
+        || prev.capture_method != new_settings.capture_method
+        || prev.capture_display != new_settings.capture_display
         || prev.capture_system_audio != new_settings.capture_system_audio
         || prev.capture_mic != new_settings.capture_mic
         || (prev.system_volume - new_settings.system_volume).abs() > 0.01
@@ -232,6 +236,11 @@ async fn install_ffmpeg_auto() -> Result<EncoderProbeResult, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn list_displays() -> Vec<DisplayInfo> {
+    native_capture::list_displays()
 }
 
 #[tauri::command]
@@ -398,6 +407,7 @@ pub fn run() {
             finalize_reel_now,
             probe_system_encoders,
             install_ffmpeg_auto,
+            list_displays,
             list_clips,
             delete_clip,
             delete_clips,

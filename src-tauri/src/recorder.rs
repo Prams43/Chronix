@@ -1,13 +1,14 @@
 use crate::audio::{NativeAudioCapture, AAC_FRAME_SAMPLES, TARGET_SAMPLE_RATE};
 use crate::input_overlay::InputOverlayTracker;
 use crate::mp4_writer;
-use crate::native_capture::{NativeGpuCapture, OverlayFrameRef};
+use crate::native_capture::{resolve_hmonitor_for_display, NativeGpuCapture, OverlayFrameRef};
 use crate::native_encoder::{self, NativeAudioEncoder, NativeVideoEncoder};
 use crate::overlay_renderer::{D2dOverlayRenderer, OverlayRenderSpec};
 use crate::ring_buffer::{ReplayRingBuffer, RingBufferStats};
 use crate::session_reel::{SessionReel, ValorantLogWatcher, ValorantMatchEvent};
 use crate::settings::AppSettings;
 use crate::valorant_kill::ValorantKillDetector;
+use crate::wgc_capture::{find_foreground_monitor, WgcCapture};
 use chrono::Local;
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -282,7 +283,25 @@ impl ReplayRecorder {
             let _timer = HighResTimerGuard::new();
             native_encoder::init_com_and_mf();
 
-            let mut capture = match NativeGpuCapture::new(out_w, out_h, settings_v.stretch_to_16_9) {
+            let use_wgc_window = settings_v.capture_method == "wgc-window";
+            let use_wgc_monitor = settings_v.capture_method == "wgc-monitor";
+            let use_wgc = use_wgc_window || use_wgc_monitor;
+
+            let mut capture = match if use_wgc {
+                NativeGpuCapture::new_for_wgc(
+                    out_w,
+                    out_h,
+                    settings_v.stretch_to_16_9,
+                    &settings_v.capture_display,
+                )
+            } else {
+                NativeGpuCapture::new(
+                    out_w,
+                    out_h,
+                    settings_v.stretch_to_16_9,
+                    &settings_v.capture_display,
+                )
+            } {
                 Ok(c) => c,
                 Err(e) => {
                     *err_v.lock() = Some(e.clone());
@@ -290,6 +309,24 @@ impl ReplayRecorder {
                     want_v.store(false, Ordering::SeqCst);
                     return;
                 }
+            };
+
+            let mut wgc_opt = if use_wgc {
+                match WgcCapture::new(&capture.device) {
+                    Ok(mut w) => {
+                        let pref_hm = resolve_hmonitor_for_display(&settings_v.capture_display);
+                        let _ = w.sync_target(use_wgc_window, &settings_v.watched_games, pref_hm);
+                        Some(w)
+                    }
+                    Err(e) => {
+                        *err_v.lock() = Some(e.clone());
+                        let _ = init_tx.send(Err(e));
+                        want_v.store(false, Ordering::SeqCst);
+                        return;
+                    }
+                }
+            } else {
+                None
             };
 
             let mut encoder = match NativeVideoEncoder::new(
@@ -309,12 +346,24 @@ impl ReplayRecorder {
                 }
             };
 
+            let method_label = if use_wgc_window {
+                "WGC Game Window"
+            } else if use_wgc_monitor {
+                "WGC Monitor"
+            } else {
+                "DXGI Zero-Copy"
+            };
+            let short_disp = capture
+                .active_display_name
+                .strip_prefix(r"\\.\")
+                .unwrap_or(&capture.active_display_name);
+
             *enc_name_arc.lock() = Some(encoder.encoder_name.clone());
             *backend_arc.lock() = Some(format!(
-                "Native Rust DXGI Zero-Copy ({}{})",
+                "{method_label} ({}, {short_disp}{})",
                 if encoder.is_hardware { "GPU" } else { "CPU" },
                 if settings_v.stretch_to_16_9 {
-                    " • Stretch 16:9"
+                    ", Stretch 16:9"
                 } else {
                     ""
                 }
@@ -331,16 +380,21 @@ impl ReplayRecorder {
             let mut overlay_renderer = D2dOverlayRenderer::new(&capture.device).ok();
             let mut last_roi_sample = Instant::now() - Duration::from_secs(1);
             let mut last_log_poll = Instant::now();
+            let mut last_monitor_sync = Instant::now() - Duration::from_secs(2);
+            let explicit_hmonitor = resolve_hmonitor_for_display(&settings_v.capture_display);
 
             while want_v.load(Ordering::Relaxed) {
                 // Seamless GPU/display hot-recovery if Windows moved the primary monitor to another GPU
                 // (e.g. NVIDIA Advanced Optimus / MUX Switch) or reset the device after Disable Monitor!
-                if capture.needs_full_recreate {
+                if !use_wgc && capture.needs_full_recreate {
                     overlay_renderer = None;
                     thread::sleep(Duration::from_millis(250));
-                    if let Ok(new_cap) =
-                        NativeGpuCapture::new(out_w, out_h, settings_v.stretch_to_16_9)
-                    {
+                    if let Ok(new_cap) = NativeGpuCapture::new(
+                        out_w,
+                        out_h,
+                        settings_v.stretch_to_16_9,
+                        &settings_v.capture_display,
+                    ) {
                         if let Ok(new_enc) = NativeVideoEncoder::new(
                             &new_cap.device,
                             out_w,
@@ -363,6 +417,14 @@ impl ReplayRecorder {
 
                 // Sample the tiny top-right killfeed ROI at ~6.6Hz ONLY when Valorant Auto-Clip is active
                 let cfg_now = live_cfg_arc.lock().clone();
+
+                // Auto-follow whichever monitor hosts the active game window (2-monitor & RTX/AMD hybrid fix!)
+                if !use_wgc && last_monitor_sync.elapsed() >= Duration::from_millis(750) {
+                    last_monitor_sync = Instant::now();
+                    if cfg_now.capture_display.eq_ignore_ascii_case("auto") {
+                        capture.sync_target_monitor(find_foreground_monitor(&cfg_now.watched_games));
+                    }
+                }
                 let is_valorant_active = active_game_arc
                     .lock()
                     .as_deref()
@@ -409,13 +471,34 @@ impl ReplayRecorder {
                     },
                 );
 
-                let (tex_opt, roi_opt) = match capture.capture_nv12_texture(
-                    8,
-                    should_sample_roi,
-                    overlay_ref.as_ref(),
-                ) {
-                    Ok(pair) => pair,
-                    Err(_) => (None, None),
+                let (tex_opt, roi_opt) = if let Some(ref mut wgc) = wgc_opt {
+                    let _ = wgc.sync_target(
+                        use_wgc_window,
+                        &cfg_now.watched_games,
+                        explicit_hmonitor,
+                    );
+                    match wgc.try_acquire_texture() {
+                        Ok(Some(bgra_tex)) => capture
+                            .process_external_bgra_frame(
+                                &bgra_tex,
+                                should_sample_roi,
+                                overlay_ref.as_ref(),
+                            )
+                            .unwrap_or((None, None)),
+                        _ => (
+                            capture.last_nv12_frame_or_recomposite(overlay_ref.as_ref()),
+                            None,
+                        ),
+                    }
+                } else {
+                    match capture.capture_nv12_texture(
+                        8,
+                        should_sample_roi,
+                        overlay_ref.as_ref(),
+                    ) {
+                        Ok(pair) => pair,
+                        Err(_) => (None, None),
+                    }
                 };
 
                 if roi_opt.is_some() {
