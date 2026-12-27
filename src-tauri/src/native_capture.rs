@@ -797,11 +797,21 @@ mod tests {
             scroll: 0,
         };
 
-        // Dump visual verification BMPs for Slant Wire, Tactile 3D, and Chronix Crimson
+        // Dump visual verification BMPs for mix-and-match pairs (including fixed Slant Wire & ALL CAPS Tactile 3D)
         let scratch_dir = r"C:\Users\najwa\.gemini\antigravity\brain\40ab69cc-cfdb-4fcd-a8b2-069435112079\scratch";
-        for style in ["slant-wire", "tactile-3d", "chronix-crimson", "minimal-ghost", "arcade-contrast"] {
+        let pairs = [
+            ("slant-wire", "tapered-wire", "pair1_slant_taper"),
+            ("tactile-3d", "ergo-3d", "pair2_tactile_ergo"),
+            ("arctic-white", "arctic-pro", "pair3_arctic"),
+            ("carbon-mech", "sym-pro", "pair4_carbon_sym"),
+            ("obsidian-gold", "gold-taper", "pair5_gold"),
+            ("cyber-ice", "ice-ergo", "pair6_cyber_ice"),
+            ("stealth-outline", "stealth-wire", "pair7_stealth"),
+        ];
+        for (kb, ms, name) in pairs {
             let mut s = AppSettings::default();
-            s.overlay_style = style.to_string();
+            s.overlay_keyboard_style = kb.to_string();
+            s.overlay_mouse_style = ms.to_string();
             s.overlay_scale = 1.1;
             let spec = OverlayRenderSpec::from_settings(&s);
             let (tex, _) = renderer
@@ -839,13 +849,14 @@ mod tests {
                     );
                 }
                 cap.context.Unmap(&st, 0);
-                write_bgra_bmp(&format!("{scratch_dir}\\d2d_{style}.bmp"), w, h, &bgra);
+                write_bgra_bmp(&format!("{scratch_dir}\\d2d_{name}.bmp"), w, h, &bgra);
             }
         }
 
         // Now verify full Stream 0 + Stream 1 VideoProcessorBlt into NV12
         let mut settings = AppSettings::default();
-        settings.overlay_style = "slant-wire".to_string();
+        settings.overlay_keyboard_style = "slant-wire".to_string();
+        settings.overlay_mouse_style = "ergo-3d".to_string();
         settings.overlay_scale = 1.0;
         let spec = OverlayRenderSpec::from_settings(&settings);
         let (ov_tex, dirty) = renderer

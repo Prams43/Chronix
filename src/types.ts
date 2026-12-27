@@ -1,12 +1,31 @@
 export type EncoderPreference = "auto" | "nvenc" | "qsv" | "amf" | "cpu";
 export type VideoCodec = "h264" | "hevc";
 
-export type OverlayStyleId =
+export type OverlayKeyboardStyleId =
   | "slant-wire"
   | "tactile-3d"
   | "chronix-crimson"
   | "minimal-ghost"
-  | "arcade-contrast";
+  | "arcade-contrast"
+  | "arctic-white"
+  | "carbon-mech"
+  | "stealth-outline"
+  | "obsidian-gold"
+  | "cyber-ice";
+
+export type OverlayMouseStyleId =
+  | "tapered-wire"
+  | "ergo-3d"
+  | "chronix-taper"
+  | "ghost-ergo"
+  | "arcade-lr"
+  | "arctic-pro"
+  | "sym-pro"
+  | "stealth-wire"
+  | "gold-taper"
+  | "ice-ergo";
+
+export type OverlayStyleId = OverlayKeyboardStyleId;
 
 export type OverlayPositionId =
   | "bottom-left"
@@ -56,6 +75,9 @@ export interface AppSettings {
   watchedGames: WatchedGame[];
   overlayEnabled: boolean;
   overlayStyle: OverlayStyleId;
+  overlayKeyboardStyle: OverlayKeyboardStyleId;
+  overlayMouseStyle: OverlayMouseStyleId;
+  permanentDeleteClips: boolean;
   overlayScale: number;
   overlayOpacity: number;
   overlayShowKeyboard: boolean;

@@ -53,6 +53,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   ],
   overlayEnabled: false,
   overlayStyle: "slant-wire",
+  overlayKeyboardStyle: "slant-wire",
+  overlayMouseStyle: "tapered-wire",
+  permanentDeleteClips: false,
   overlayScale: 1.0,
   overlayOpacity: 0.92,
   overlayShowKeyboard: true,
@@ -263,14 +266,21 @@ export function App() {
   };
 
   const handleDeleteClip = async (path: string) => {
+    const permanent = settings?.permanentDeleteClips ?? false;
     if (!isTauriRuntime()) {
       setClips((prev) => prev.filter((c) => c.path !== path));
-      pushToast("success", "Clip deleted.");
+      pushToast(
+        "success",
+        permanent ? "Clip permanently deleted." : "Clip moved to Recycle Bin."
+      );
       return;
     }
     try {
-      await invoke("delete_clip", { path });
-      pushToast("success", "Clip deleted.");
+      await invoke("delete_clip", { path, permanent });
+      pushToast(
+        "success",
+        permanent ? "Clip permanently deleted." : "Clip moved to Recycle Bin."
+      );
       await refreshClips();
     } catch (err) {
       pushToast("error", String(err));
@@ -279,15 +289,26 @@ export function App() {
 
   const handleDeleteClips = async (paths: string[]) => {
     if (paths.length === 0) return;
+    const permanent = settings?.permanentDeleteClips ?? false;
     if (!isTauriRuntime()) {
       const removeSet = new Set(paths);
       setClips((prev) => prev.filter((c) => !removeSet.has(c.path)));
-      pushToast("success", `Deleted ${paths.length} ${paths.length === 1 ? "clip" : "clips"}.`);
+      pushToast(
+        "success",
+        permanent
+          ? `Permanently deleted ${paths.length} ${paths.length === 1 ? "clip" : "clips"}.`
+          : `Moved ${paths.length} ${paths.length === 1 ? "clip" : "clips"} to Recycle Bin.`
+      );
       return;
     }
     try {
-      const count = await invoke<number>("delete_clips", { paths });
-      pushToast("success", `Deleted ${count} ${count === 1 ? "clip" : "clips"}.`);
+      const count = await invoke<number>("delete_clips", { paths, permanent });
+      pushToast(
+        "success",
+        permanent
+          ? `Permanently deleted ${count} ${count === 1 ? "clip" : "clips"}.`
+          : `Moved ${count} ${count === 1 ? "clip" : "clips"} to Recycle Bin.`
+      );
       await refreshClips();
     } catch (err) {
       pushToast("error", String(err));
@@ -537,6 +558,11 @@ export function App() {
         {section === "clips" && (
           <ClipsView
             clips={clips}
+            permanentDelete={settings?.permanentDeleteClips ?? false}
+            onTogglePermanentDelete={(permanent) => {
+              if (!settings) return;
+              void handleSaveSettings({ ...settings, permanentDeleteClips: permanent }, true);
+            }}
             onRefresh={refreshClips}
             onOpenFolder={() => isTauriRuntime() && invoke("open_clips_folder")}
             onDelete={handleDeleteClip}

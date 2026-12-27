@@ -48,6 +48,14 @@ fn default_overlay_style() -> String {
     "slant-wire".to_string()
 }
 
+fn default_overlay_keyboard_style() -> String {
+    "slant-wire".to_string()
+}
+
+fn default_overlay_mouse_style() -> String {
+    "tapered-wire".to_string()
+}
+
 fn default_overlay_scale() -> f32 {
     1.0
 }
@@ -129,9 +137,18 @@ pub struct AppSettings {
     /// Show live transparent always-on-top keyboard & mouse input overlay.
     #[serde(default)]
     pub overlay_enabled: bool,
-    /// Visual style of the input overlay (5 built-in styles).
+    /// Legacy combined style field kept for smooth migration of older settings.json files.
     #[serde(default = "default_overlay_style")]
     pub overlay_style: String,
+    /// Independent keyboard overlay visual style (10 built-in styles).
+    #[serde(default)]
+    pub overlay_keyboard_style: String,
+    /// Independent mouse overlay visual style (10 built-in styles).
+    #[serde(default)]
+    pub overlay_mouse_style: String,
+    /// When true, deleting clips permanently removes files instead of moving them to Windows Recycle Bin.
+    #[serde(default)]
+    pub permanent_delete_clips: bool,
     /// Scale multiplier (0.5 ..= 1.6).
     #[serde(default = "default_overlay_scale")]
     pub overlay_scale: f32,
@@ -222,6 +239,9 @@ impl Default for AppSettings {
             ],
             overlay_enabled: false,
             overlay_style: default_overlay_style(),
+            overlay_keyboard_style: default_overlay_keyboard_style(),
+            overlay_mouse_style: default_overlay_mouse_style(),
+            permanent_delete_clips: false,
             overlay_scale: default_overlay_scale(),
             overlay_opacity: default_overlay_opacity(),
             overlay_show_keyboard: true,
@@ -286,16 +306,59 @@ impl AppSettings {
         }
         self.overlay_scale = self.overlay_scale.clamp(0.5, 1.6);
         self.overlay_opacity = self.overlay_opacity.clamp(0.35, 1.0);
-        const VALID_STYLES: &[&str] = &[
+        const VALID_KB_STYLES: &[&str] = &[
             "slant-wire",
             "tactile-3d",
             "chronix-crimson",
             "minimal-ghost",
             "arcade-contrast",
+            "arctic-white",
+            "carbon-mech",
+            "stealth-outline",
+            "obsidian-gold",
+            "cyber-ice",
         ];
-        if !VALID_STYLES.contains(&self.overlay_style.as_str()) {
-            self.overlay_style = default_overlay_style();
+        const VALID_MOUSE_STYLES: &[&str] = &[
+            "tapered-wire",
+            "ergo-3d",
+            "chronix-taper",
+            "ghost-ergo",
+            "arcade-lr",
+            "arctic-pro",
+            "sym-pro",
+            "stealth-wire",
+            "gold-taper",
+            "ice-ergo",
+        ];
+
+        // Smooth migration from legacy combined `overlay_style` if separate styles are missing
+        if self.overlay_keyboard_style.is_empty() {
+            self.overlay_keyboard_style = match self.overlay_style.as_str() {
+                "tactile-3d" => "tactile-3d",
+                "chronix-crimson" => "chronix-crimson",
+                "minimal-ghost" => "minimal-ghost",
+                "arcade-contrast" => "arcade-contrast",
+                _ => "slant-wire",
+            }
+            .to_string();
         }
+        if self.overlay_mouse_style.is_empty() {
+            self.overlay_mouse_style = match self.overlay_style.as_str() {
+                "tactile-3d" => "ergo-3d",
+                "chronix-crimson" => "chronix-taper",
+                "minimal-ghost" => "ghost-ergo",
+                "arcade-contrast" => "arcade-lr",
+                _ => "tapered-wire",
+            }
+            .to_string();
+        }
+        if !VALID_KB_STYLES.contains(&self.overlay_keyboard_style.as_str()) {
+            self.overlay_keyboard_style = default_overlay_keyboard_style();
+        }
+        if !VALID_MOUSE_STYLES.contains(&self.overlay_mouse_style.as_str()) {
+            self.overlay_mouse_style = default_overlay_mouse_style();
+        }
+        self.overlay_style = self.overlay_keyboard_style.clone();
         const VALID_POSITIONS: &[&str] = &[
             "bottom-left",
             "bottom-right",

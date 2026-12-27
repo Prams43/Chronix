@@ -16,7 +16,7 @@
   --color-crimson-hi: #ef4444;
   --color-accent: #f87171;
   --color-accent-hi: #fca5a5;
-  --color-accent-ink: #ffffff;
+  --color-accent-ink: #fafafc;
   --color-accent-edge: rgba(239, 68, 68, 0.45);
   --color-accent-wash: rgba(220, 38, 38, 0.14);
   --color-live: #4ade80;
@@ -26,8 +26,8 @@
   --color-danger-edge: rgba(248, 113, 113, 0.42);
   --color-danger-wash: rgba(220, 38, 38, 0.13);
   --color-brand-red: #dc2626;
-  --color-brand-ink: #ffffff;
-  /* Input Overlay palette tokens (all 5 styles draw strictly from root tokens) */
+  --color-brand-ink: #fafafc;
+  /* Input Overlay palette tokens (all 10 keyboard + 10 mouse styles draw strictly from root tokens) */
   --ov-wire-bg: rgba(8, 9, 12, 0.72);
   --ov-wire-stroke: #f3f4f6;
   --ov-3d-top: #262930;
@@ -38,11 +38,28 @@
   --ov-glass-bg: rgba(16, 17, 20, 0.78);
   --ov-glass-border: rgba(255, 255, 255, 0.14);
   --ov-ghost-bg: rgba(15, 16, 20, 0.42);
-  --ov-ghost-border: rgba(255, 255, 255, 0.2);
+  --ov-ghost-border: rgba(255, 255, 255, 0.24);
   --ov-arcade-bg: #181a21;
-  --ov-arcade-border: #484e5e;
+  --ov-arcade-border: #555c6e;
   --ov-3d-hi: rgba(255, 255, 255, 0.08);
   --ov-3d-hi-active: rgba(255, 255, 255, 0.25);
+  --ov-arctic-housing: #a8aebc;
+  --ov-arctic-top: #f8faff;
+  --ov-arctic-bot: #dfe4ee;
+  --ov-arctic-ink: #161922;
+  --ov-carbon-bg: #13151b;
+  --ov-carbon-border: #484f60;
+  --ov-gold-bg: #12110e;
+  --ov-gold-border: #daa83e;
+  --ov-gold-active: #e8ae2a;
+  --ov-gold-ink: #f6e8c6;
+  --ov-gold-dark: #100e0a;
+  --ov-ice-bg: #0f1a2a;
+  --ov-ice-top: #1c3048;
+  --ov-ice-border: #38bdf8;
+  --ov-ice-active: #0ea5e9;
+  --ov-ice-ink: #e0f4ff;
+  --ov-ice-dark: #08121c;
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --radius-card: 10px;

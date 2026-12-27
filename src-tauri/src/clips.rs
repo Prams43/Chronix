@@ -84,14 +84,60 @@ pub fn list_clips(output_dir: &str) -> Vec<ClipItem> {
     items
 }
 
-pub fn delete_clip(path: &str) -> Result<(), String> {
-    fs::remove_file(path).map_err(|e| format!("Failed to delete clip: {e}"))
-}
+#[cfg(target_os = "windows")]
+fn move_to_recycle_bin(paths: &[String]) -> Result<usize, String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
+        SHFILEOPSTRUCTW,
+    };
 
-pub fn delete_clips(paths: &[String]) -> Result<usize, String> {
-    if paths.is_empty() {
+    let existing: Vec<String> = paths
+        .iter()
+        .filter(|p| Path::new(p).exists())
+        .map(|p| {
+            // SHFileOperationW expects full Windows paths with backslashes and no \\?\ prefix
+            let canon = fs::canonicalize(p)
+                .map(|c| c.to_string_lossy().to_string())
+                .unwrap_or_else(|_| p.clone());
+            canon
+                .strip_prefix(r"\\?\")
+                .unwrap_or(&canon)
+                .replace('/', "\\")
+        })
+        .collect();
+
+    if existing.is_empty() {
         return Ok(0);
     }
+
+    let mut wide_buf: Vec<u16> = Vec::new();
+    for p in &existing {
+        wide_buf.extend(p.encode_utf16());
+        wide_buf.push(0);
+    }
+    wide_buf.push(0); // double-null terminated list required by SHFileOperationW
+
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(wide_buf.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT).0 as u16,
+        ..Default::default()
+    };
+
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 || op.fAnyOperationsAborted.as_bool() {
+        return Err(format!("Failed to move clip(s) to Recycle Bin (code {code})"));
+    }
+    Ok(existing.len())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn move_to_recycle_bin(paths: &[String]) -> Result<usize, String> {
+    delete_clips_permanent(paths)
+}
+
+fn delete_clips_permanent(paths: &[String]) -> Result<usize, String> {
     let mut deleted = 0usize;
     let mut last_err: Option<String> = None;
     for path in paths {
@@ -107,6 +153,27 @@ pub fn delete_clips(paths: &[String]) -> Result<usize, String> {
         }
     }
     Ok(deleted)
+}
+
+pub fn delete_clip(path: &str, permanent: bool) -> Result<(), String> {
+    if permanent {
+        fs::remove_file(path).map_err(|e| format!("Failed to delete clip permanently: {e}"))
+    } else {
+        let single = [path.to_string()];
+        move_to_recycle_bin(&single)?;
+        Ok(())
+    }
+}
+
+pub fn delete_clips(paths: &[String], permanent: bool) -> Result<usize, String> {
+    if paths.is_empty() {
+        return Ok(0);
+    }
+    if permanent {
+        delete_clips_permanent(paths)
+    } else {
+        move_to_recycle_bin(paths)
+    }
 }
 
 pub fn open_folder(dir: &str) -> Result<(), String> {

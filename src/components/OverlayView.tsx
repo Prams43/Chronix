@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Keyboard, Mouse } from "lucide-react";
 import {
   AppSettings,
   EMPTY_INPUT_STATE,
   InputOverlayState,
   OverlayPositionId,
 } from "../types";
-import { InputOverlayCanvas, OVERLAY_STYLES } from "./InputOverlayCanvas";
+import {
+  InputOverlayCanvas,
+  KEYBOARD_STYLES,
+  MOUSE_STYLES,
+} from "./InputOverlayCanvas";
 
 interface Props {
   settings: AppSettings;
@@ -35,6 +39,7 @@ function isTauriRuntime(): boolean {
 
 export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => {
   const [liveInput, setLiveInput] = useState<InputOverlayState>(EMPTY_INPUT_STATE);
+  const [styleTab, setStyleTab] = useState<"keyboard" | "mouse">("keyboard");
 
   // Activate 60 Hz Rust input stream only while user is viewing this preview tab
   useEffect(() => {
@@ -60,23 +65,27 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
     };
   }, []);
 
-  const previewVisualScale = Math.min(0.86, Math.max(0.52, settings.overlayScale * 0.74));
+  const previewVisualScale = Math.min(0.78, Math.max(0.5, settings.overlayScale * 0.66));
+  const activeKbName =
+    KEYBOARD_STYLES.find((k) => k.id === settings.overlayKeyboardStyle)?.name ?? "Slant Wire";
+  const activeMouseName =
+    MOUSE_STYLES.find((m) => m.id === settings.overlayMouseStyle)?.name ?? "Tapered Wire";
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-4 px-7 py-5">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-3.5 px-7 py-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl text-ink">Input Overlay</h1>
           <p className="mt-0.5 text-sm text-ink-2">
-            Hidden while you play. Automatically baked into your saved MP4 recordings with live key and mouse movement tracking.
+            Mix any of 10 keyboard styles with any of 10 mouse styles. Hidden on your screen, baked into recorded MP4 clips.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <span className="hidden items-center gap-1.5 text-xs text-muted md:inline-flex">
             <EyeOff className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
-            <span>Hidden on your screen</span>
+            <span>Hidden in-game</span>
           </span>
 
           <label className="c-panel flex cursor-pointer items-center gap-3 px-4 py-2">
@@ -98,18 +107,20 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
 
       {/* Main 12-Col Studio Split */}
       <div className="grid grid-cols-12 gap-5">
-        {/* Left 7 cols: Live Preview Stage + 5 Style Cards */}
-        <div className="col-span-12 flex flex-col gap-4 lg:col-span-7">
-          <section aria-label="Live input overlay preview" className="c-panel flex flex-col p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-ink">Recording preview</span>
+        {/* Left 7 cols: Live Preview Stage + Mix-and-Match 10 Keyboard / 10 Mouse Picker */}
+        <div className="col-span-12 flex flex-col gap-3.5 lg:col-span-7">
+          <section aria-label="Live input overlay preview" className="c-panel flex flex-col p-3.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-ink">
+                {activeKbName} + {activeMouseName}
+              </span>
               <span className="c-num text-muted">
                 {Math.round(settings.overlayScale * 100)}% scale,{" "}
                 {Math.round(settings.overlayOpacity * 100)}% opacity
               </span>
             </div>
 
-            <div className="c-panel-inset flex h-48 w-full items-center justify-center overflow-hidden p-3">
+            <div className="c-panel-inset flex h-40 w-full items-center justify-center overflow-hidden p-2">
               <div
                 style={{
                   transform: `scale(${previewVisualScale})`,
@@ -118,7 +129,8 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
                 className="flex items-center justify-center"
               >
                 <InputOverlayCanvas
-                  styleId={settings.overlayStyle}
+                  keyboardStyle={settings.overlayKeyboardStyle}
+                  mouseStyle={settings.overlayMouseStyle}
                   input={liveInput}
                   showKeyboard={settings.overlayShowKeyboard}
                   showMouse={settings.overlayShowMouse}
@@ -129,47 +141,105 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
                 />
               </div>
             </div>
-
-            <p className="mt-2.5 text-xs text-muted">
-              Press any key or move your mouse to test live. Your screen stays 100% clean in-game while Chronix composites this overlay directly into the recorded video.
-            </p>
           </section>
 
-          <section aria-label="Overlay visual styles" className="c-panel p-4">
-            <div className="mb-2.5 flex items-baseline justify-between">
-              <h2 className="text-sm font-semibold text-ink">Overlay style</h2>
-              <span className="text-xs text-muted">5 styles</span>
+          <section aria-label="Mix and match overlay styles" className="c-panel p-3.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5" role="tablist" aria-label="Style category">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={styleTab === "keyboard"}
+                  aria-pressed={styleTab === "keyboard"}
+                  onClick={() => setStyleTab("keyboard")}
+                  className="c-chip"
+                >
+                  <Keyboard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Keyboard style (10)</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={styleTab === "mouse"}
+                  aria-pressed={styleTab === "mouse"}
+                  onClick={() => setStyleTab("mouse")}
+                  className="c-chip"
+                >
+                  <Mouse className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Mouse style (10)</span>
+                </button>
+              </div>
+              <span className="text-xs text-muted">Custom mix &amp; match</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {OVERLAY_STYLES.map((st) => {
-                const active = settings.overlayStyle === st.id;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      void onUpdateSettings({ ...settings, overlayStyle: st.id })
-                    }
-                    className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors duration-100 ${
-                      active
-                        ? "border-accent-edge bg-accent-wash"
-                        : "border-rule bg-paper hover:border-rule-2 hover:bg-paper-3"
-                    }`}
-                  >
-                    <span
-                      className={`text-sm font-semibold ${
-                        active ? "text-accent" : "text-ink"
+            {styleTab === "keyboard" ? (
+              <div className="grid grid-cols-2 gap-2">
+                {KEYBOARD_STYLES.map((st) => {
+                  const active = settings.overlayKeyboardStyle === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        void onUpdateSettings({
+                          ...settings,
+                          overlayKeyboardStyle: st.id,
+                          overlayStyle: st.id,
+                        })
+                      }
+                      className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors duration-100 ${
+                        active
+                          ? "border-accent-edge bg-accent-wash"
+                          : "border-rule bg-paper hover:border-rule-2 hover:bg-paper-3"
                       }`}
                     >
-                      {st.name}
-                    </span>
-                    <span className="text-xs leading-snug text-muted">{st.summary}</span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span
+                        className={`text-xs font-semibold ${
+                          active ? "text-accent" : "text-ink"
+                        }`}
+                      >
+                        {st.name}
+                      </span>
+                      <span className="truncate text-xs text-muted">{st.summary}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {MOUSE_STYLES.map((st) => {
+                  const active = settings.overlayMouseStyle === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        void onUpdateSettings({
+                          ...settings,
+                          overlayMouseStyle: st.id,
+                        })
+                      }
+                      className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors duration-100 ${
+                        active
+                          ? "border-accent-edge bg-accent-wash"
+                          : "border-rule bg-paper hover:border-rule-2 hover:bg-paper-3"
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-semibold ${
+                          active ? "text-accent" : "text-ink"
+                        }`}
+                      >
+                        {st.name}
+                      </span>
+                      <span className="truncate text-xs text-muted">{st.summary}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
 

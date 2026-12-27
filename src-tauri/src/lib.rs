@@ -241,13 +241,23 @@ fn list_clips(state: State<'_, AppState>) -> Vec<ClipItem> {
 }
 
 #[tauri::command]
-fn delete_clip(path: String) -> Result<(), String> {
-    clips::delete_clip(&path)
+fn delete_clip(
+    state: State<'_, AppState>,
+    path: String,
+    permanent: Option<bool>,
+) -> Result<(), String> {
+    let is_perm = permanent.unwrap_or_else(|| state.settings.lock().permanent_delete_clips);
+    clips::delete_clip(&path, is_perm)
 }
 
 #[tauri::command]
-fn delete_clips(paths: Vec<String>) -> Result<usize, String> {
-    clips::delete_clips(&paths)
+fn delete_clips(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+    permanent: Option<bool>,
+) -> Result<usize, String> {
+    let is_perm = permanent.unwrap_or_else(|| state.settings.lock().permanent_delete_clips);
+    clips::delete_clips(&paths, is_perm)
 }
 
 #[tauri::command]

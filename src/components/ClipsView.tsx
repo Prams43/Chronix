@@ -16,6 +16,8 @@ import { ClipItem, formatBytes, formatDuration } from "../types";
 
 interface Props {
   clips: ClipItem[];
+  permanentDelete: boolean;
+  onTogglePermanentDelete: (permanent: boolean) => void;
   onRefresh: () => void;
   onOpenFolder: () => void;
   onDelete: (path: string) => Promise<void>;
@@ -31,6 +33,8 @@ const VIDEO_POSTER =
 
 export const ClipsView: React.FC<Props> = ({
   clips,
+  permanentDelete,
+  onTogglePermanentDelete,
   onRefresh,
   onOpenFolder,
   onDelete,
@@ -191,6 +195,26 @@ export const ClipsView: React.FC<Props> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <label
+            className="c-panel flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-xs"
+            title={
+              permanentDelete
+                ? "Permanent delete is ON: deleted clips cannot be recovered"
+                : "Permanent delete is OFF: deleted clips move safely to Windows Recycle Bin"
+            }
+          >
+            <span className={permanentDelete ? "font-semibold text-danger" : "text-ink-2"}>
+              {permanentDelete ? "Permanent delete" : "Recycle Bin"}
+            </span>
+            <input
+              type="checkbox"
+              checked={permanentDelete}
+              onChange={(e) => onTogglePermanentDelete(e.target.checked)}
+              className="c-switch"
+              aria-label="Toggle permanent delete instead of moving clips to Recycle Bin"
+            />
+          </label>
+
           <button type="button" onClick={onRefresh} className="c-btn-sec c-btn-sm">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Refresh</span>
@@ -219,7 +243,11 @@ export const ClipsView: React.FC<Props> = ({
                   ) : (
                     <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>Confirm delete all ({clips.length})</span>
+                  <span>
+                    {permanentDelete
+                      ? `Confirm permanent delete (${clips.length})`
+                      : `Confirm recycle all (${clips.length})`}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -239,7 +267,7 @@ export const ClipsView: React.FC<Props> = ({
                 className="c-btn-danger c-btn-sm"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Delete all</span>
+                <span>{permanentDelete ? "Delete all" : "Recycle all"}</span>
               </button>
             ))}
         </div>
@@ -318,7 +346,11 @@ export const ClipsView: React.FC<Props> = ({
                       className="c-btn-danger c-btn-sm"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Delete selected ({checkedCount})</span>
+                      <span>
+                        {permanentDelete
+                          ? `Delete permanently (${checkedCount})`
+                          : `Move to Recycle Bin (${checkedCount})`}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -575,7 +607,7 @@ export const ClipsView: React.FC<Props> = ({
                     className="c-btn-danger c-btn-sm"
                   >
                     <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Delete</span>
+                    <span>{permanentDelete ? "Delete permanently" : "Move to Recycle Bin"}</span>
                   </button>
                 </div>
               </>
