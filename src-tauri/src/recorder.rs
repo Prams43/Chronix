@@ -3,7 +3,7 @@ use crate::input_overlay::InputOverlayTracker;
 use crate::mp4_writer;
 use crate::native_capture::{NativeGpuCapture, OverlayFrameRef};
 use crate::native_encoder::{self, NativeAudioEncoder, NativeVideoEncoder};
-use crate::overlay_renderer::{OverlayRenderSpec, OverlayRenderer};
+use crate::overlay_renderer::{D2dOverlayRenderer, OverlayRenderSpec};
 use crate::ring_buffer::{ReplayRingBuffer, RingBufferStats};
 use crate::session_reel::{SessionReel, ValorantLogWatcher, ValorantMatchEvent};
 use crate::settings::AppSettings;
@@ -328,7 +328,7 @@ impl ReplayRecorder {
 
             let mut kill_detector = ValorantKillDetector::new();
             let mut log_watcher = ValorantLogWatcher::new();
-            let mut overlay_renderer = OverlayRenderer::new();
+            let mut overlay_renderer = D2dOverlayRenderer::new(&capture.device).ok();
             let mut last_roi_sample = Instant::now() - Duration::from_secs(1);
             let mut last_log_poll = Instant::now();
 
@@ -345,30 +345,41 @@ impl ReplayRecorder {
                 let should_sample_roi =
                     detect_enabled && last_roi_sample.elapsed() >= Duration::from_millis(150);
 
-                // Bake hidden keyboard & mouse input overlay directly into recorded GPU frames
+                // Render studio-crisp Direct2D + DirectWrite overlay directly onto GPU texture
                 // when enabled — the player's monitor stays 100% clean!
-                let overlay_ref = if cfg_now.overlay_enabled {
-                    let input_now = overlay_tracker_v.current_state();
-                    let spec = OverlayRenderSpec::from_settings(&cfg_now);
-                    let dirty = overlay_renderer.render_if_dirty(&input_now, &spec, out_h);
-                    let (dest_x, dest_y) = OverlayRenderer::compute_dest_pos(
-                        &spec,
-                        out_w,
-                        out_h,
-                        overlay_renderer.width,
-                        overlay_renderer.height,
-                    );
-                    Some(OverlayFrameRef {
-                        width: overlay_renderer.width,
-                        height: overlay_renderer.height,
-                        dest_x,
-                        dest_y,
-                        bgra: &overlay_renderer.bgra,
-                        dirty,
-                    })
+                let overlay_bundle = if cfg_now.overlay_enabled {
+                    if let Some(ref mut d2d) = overlay_renderer {
+                        let input_now = overlay_tracker_v.current_state();
+                        let spec = OverlayRenderSpec::from_settings(&cfg_now);
+                        if let Ok((tex, dirty)) = d2d.render_if_dirty(&input_now, &spec, out_h) {
+                            let (dest_x, dest_y) = D2dOverlayRenderer::compute_dest_pos(
+                                &spec,
+                                out_w,
+                                out_h,
+                                d2d.width,
+                                d2d.height,
+                            );
+                            Some((tex, d2d.width, d2d.height, dest_x, dest_y, dirty))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 };
+
+                let overlay_ref = overlay_bundle.as_ref().map(
+                    |(tex, w, h, dest_x, dest_y, dirty)| OverlayFrameRef {
+                        width: *w,
+                        height: *h,
+                        dest_x: *dest_x,
+                        dest_y: *dest_y,
+                        texture: tex,
+                        dirty: *dirty,
+                    },
+                );
 
                 let (tex_opt, roi_opt) = match capture.capture_nv12_texture(
                     8,

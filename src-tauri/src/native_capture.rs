@@ -29,13 +29,14 @@ use windows::Win32::Graphics::Dxgi::{
 
 const NV12_POOL_SIZE: usize = 8;
 
-/// Optional hidden BGRA input-overlay frame to composite directly onto the recorded video on GPU.
+/// Optional hidden GPU BGRA input-overlay texture (rendered directly by Direct2D + DirectWrite)
+/// to composite straight onto the recorded NV12 video frame on GPU.
 pub struct OverlayFrameRef<'a> {
     pub width: u32,
     pub height: u32,
     pub dest_x: u32,
     pub dest_y: u32,
-    pub bgra: &'a [u8],
+    pub texture: &'a ID3D11Texture2D,
     pub dirty: bool,
 }
 
@@ -60,9 +61,8 @@ pub struct NativeGpuCapture {
     has_valid_frame: bool,
     last_desktop_tex: Option<ID3D11Texture2D>,
     last_desktop_dims: (u32, u32),
-    overlay_tex: Option<ID3D11Texture2D>,
+    overlay_tex_ptr: usize,
     overlay_view: Option<ID3D11VideoProcessorInputView>,
-    overlay_dims: (u32, u32),
     roi_staging: Option<ID3D11Texture2D>,
     roi_dims: (u32, u32),
     pub out_width: u32,
@@ -182,9 +182,8 @@ impl NativeGpuCapture {
                 has_valid_frame: false,
                 last_desktop_tex: None,
                 last_desktop_dims: (0, 0),
-                overlay_tex: None,
+                overlay_tex_ptr: 0,
                 overlay_view: None,
-                overlay_dims: (0, 0),
                 roi_staging: None,
                 roi_dims: (0, 0),
                 out_width,
@@ -416,53 +415,15 @@ impl NativeGpuCapture {
         })
     }
 
-    /// Ensure the GPU BGRA overlay texture & VideoProcessor input view match `(ov_w, ov_h)` and upload pixels when dirty.
+    /// Bind the Direct2D GPU overlay texture directly as a VideoProcessor input view (zero copy!).
     unsafe fn prepare_overlay_stream(
         &mut self,
         ov: &OverlayFrameRef<'_>,
     ) -> Result<ID3D11VideoProcessorInputView, String> {
         let vp_enum = self.vp_enum.as_ref().ok_or("vp_enum not initialized")?;
+        let raw_ptr = ov.texture.as_raw() as usize;
 
-        if self.overlay_tex.is_none() || self.overlay_dims != (ov.width, ov.height) {
-            let desc = D3D11_TEXTURE2D_DESC {
-                Width: ov.width,
-                Height: ov.height,
-                MipLevels: 1,
-                ArraySize: 1,
-                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC {
-                    Count: 1,
-                    Quality: 0,
-                },
-                Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
-                CPUAccessFlags: 0,
-                MiscFlags: 0,
-            };
-            let mut tex: Option<ID3D11Texture2D> = None;
-            self.device
-                .CreateTexture2D(&desc, None, Some(&mut tex))
-                .map_err(|e| format!("CreateTexture2D overlay failed: {e}"))?;
-            self.overlay_tex = tex;
-            self.overlay_view = None;
-            self.overlay_dims = (ov.width, ov.height);
-        }
-
-        let tex = self.overlay_tex.as_ref().ok_or("overlay texture null")?;
-
-        if ov.dirty || self.overlay_view.is_none() {
-            let row_pitch = ov.width * 4;
-            self.context.UpdateSubresource(
-                tex,
-                0,
-                None,
-                ov.bgra.as_ptr() as *const std::ffi::c_void,
-                row_pitch,
-                0,
-            );
-        }
-
-        if self.overlay_view.is_none() {
+        if self.overlay_view.is_none() || self.overlay_tex_ptr != raw_ptr {
             let in_view_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
                 FourCC: 0,
                 ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
@@ -473,12 +434,13 @@ impl NativeGpuCapture {
                     },
                 },
             };
-            let res: ID3D11Resource = tex.cast().map_err(|e| e.to_string())?;
+            let res: ID3D11Resource = ov.texture.cast().map_err(|e| e.to_string())?;
             let mut iv: Option<ID3D11VideoProcessorInputView> = None;
             self.video_device
                 .CreateVideoProcessorInputView(&res, vp_enum, &in_view_desc, Some(&mut iv))
                 .map_err(|e| format!("CreateVideoProcessorInputView overlay failed: {e}"))?;
             self.overlay_view = iv;
+            self.overlay_tex_ptr = raw_ptr;
         }
 
         Ok(self.overlay_view.clone().unwrap())
@@ -771,32 +733,127 @@ fn _check_format() {
 mod tests {
     use super::*;
     use crate::input_overlay::InputOverlayState;
-    use crate::overlay_renderer::{OverlayRenderSpec, OverlayRenderer};
+    use crate::overlay_renderer::{D2dOverlayRenderer, OverlayRenderSpec};
     use crate::settings::AppSettings;
 
-    /// Verifies on real GPU hardware that D3D11 VideoProcessor Stream 1 alpha-blends our
-    /// BGRA overlay cleanly onto a background frame with ZERO black-box artifacts.
+    fn write_bgra_bmp(path: &str, w: u32, h: u32, bgra: &[u8]) {
+        // Composite onto dark slate background so BMP preview shows real game-like look
+        let row_stride = (w * 3 + 3) & !3;
+        let pixel_bytes = row_stride * h;
+        let file_size = 54 + pixel_bytes;
+        let mut out = Vec::with_capacity(file_size as usize);
+        out.extend_from_slice(b"BM");
+        out.extend_from_slice(&file_size.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&54u32.to_le_bytes());
+        out.extend_from_slice(&40u32.to_le_bytes());
+        out.extend_from_slice(&(w as i32).to_le_bytes());
+        out.extend_from_slice(&(h as i32).to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&24u16.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&pixel_bytes.to_le_bytes());
+        out.extend_from_slice(&2835i32.to_le_bytes());
+        out.extend_from_slice(&2835i32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+
+        for y in (0..h).rev() {
+            let mut row = Vec::with_capacity(row_stride as usize);
+            for x in 0..w {
+                let idx = ((y * w + x) * 4) as usize;
+                // D2D outputs premultiplied BGRA -> composite over (38, 44, 54) dark game sky
+                let b = bgra[idx] as f32;
+                let g = bgra[idx + 1] as f32;
+                let r = bgra[idx + 2] as f32;
+                let a = bgra[idx + 3] as f32 / 255.0;
+                let ob = (b + 54.0 * (1.0 - a)).clamp(0.0, 255.0) as u8;
+                let og = (g + 44.0 * (1.0 - a)).clamp(0.0, 255.0) as u8;
+                let or = (r + 38.0 * (1.0 - a)).clamp(0.0, 255.0) as u8;
+                row.push(ob);
+                row.push(og);
+                row.push(or);
+            }
+            while row.len() < row_stride as usize {
+                row.push(0);
+            }
+            out.extend_from_slice(&row);
+        }
+        let _ = std::fs::write(path, out);
+    }
+
+    /// Verifies on real GPU hardware that Direct2D + DirectWrite renders all 5 styles crisply
+    /// and D3D11 VideoProcessor Stream 1 alpha-blends cleanly into NV12 with zero black box.
     #[test]
     #[ignore]
     fn live_gpu_overlay_composite_test() {
         let mut cap = NativeGpuCapture::new(1280, 720, true).expect("NativeGpuCapture init");
-        let mut renderer = OverlayRenderer::new();
+        let mut renderer = D2dOverlayRenderer::new(&cap.device).expect("D2dOverlayRenderer init");
+        let input = InputOverlayState {
+            keys_mask: (1 << 8) | (1 << 15), // W + D active
+            mouse_mask: 1,                    // LMB active
+            mouse_x: 0.55,
+            mouse_y: -0.25,
+            scroll: 0,
+        };
+
+        // Dump visual verification BMPs for Slant Wire, Tactile 3D, and Chronix Crimson
+        let scratch_dir = r"C:\Users\najwa\.gemini\antigravity\brain\40ab69cc-cfdb-4fcd-a8b2-069435112079\scratch";
+        for style in ["slant-wire", "tactile-3d", "chronix-crimson", "minimal-ghost", "arcade-contrast"] {
+            let mut s = AppSettings::default();
+            s.overlay_style = style.to_string();
+            s.overlay_scale = 1.1;
+            let spec = OverlayRenderSpec::from_settings(&s);
+            let (tex, _) = renderer
+                .render_if_dirty(&input, &spec, 1080)
+                .expect("d2d render");
+            let w = renderer.width;
+            let h = renderer.height;
+            unsafe {
+                let st_desc = D3D11_TEXTURE2D_DESC {
+                    Width: w,
+                    Height: h,
+                    MipLevels: 1,
+                    ArraySize: 1,
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    Usage: D3D11_USAGE_STAGING,
+                    BindFlags: 0,
+                    CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                    MiscFlags: 0,
+                };
+                let mut st: Option<ID3D11Texture2D> = None;
+                cap.device.CreateTexture2D(&st_desc, None, Some(&mut st)).unwrap();
+                let st = st.unwrap();
+                cap.context.CopyResource(&st, &tex);
+                let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+                cap.context.Map(&st, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).unwrap();
+                let mut bgra = vec![0u8; (w * h * 4) as usize];
+                let pitch = mapped.RowPitch as usize;
+                let src = mapped.pData as *const u8;
+                for row in 0..(h as usize) {
+                    std::ptr::copy_nonoverlapping(
+                        src.add(row * pitch),
+                        bgra.as_mut_ptr().add(row * (w as usize) * 4),
+                        (w as usize) * 4,
+                    );
+                }
+                cap.context.Unmap(&st, 0);
+                write_bgra_bmp(&format!("{scratch_dir}\\d2d_{style}.bmp"), w, h, &bgra);
+            }
+        }
+
+        // Now verify full Stream 0 + Stream 1 VideoProcessorBlt into NV12
         let mut settings = AppSettings::default();
         settings.overlay_style = "slant-wire".to_string();
         settings.overlay_scale = 1.0;
         let spec = OverlayRenderSpec::from_settings(&settings);
-        let input = InputOverlayState {
-            keys_mask: (1 << 8) | (1 << 15), // W + D active
-            mouse_mask: 1,
-            mouse_x: 0.6,
-            mouse_y: -0.2,
-            scroll: 0,
-        };
-        let dirty = renderer.render_if_dirty(&input, &spec, 720);
+        let (ov_tex, dirty) = renderer
+            .render_if_dirty(&input, &spec, 720)
+            .expect("d2d render 720p");
         let (dest_x, dest_y) =
-            OverlayRenderer::compute_dest_pos(&spec, 1280, 720, renderer.width, renderer.height);
+            D2dOverlayRenderer::compute_dest_pos(&spec, 1280, 720, renderer.width, renderer.height);
 
-        // Create a uniform mid-bright grey BGRA background texture (RGB = 180,180,180)
         unsafe {
             let bg_pixels = vec![180u8; 1280 * 720 * 4];
             let bg_desc = D3D11_TEXTURE2D_DESC {
@@ -830,15 +887,14 @@ mod tests {
                 height: renderer.height,
                 dest_x,
                 dest_y,
-                bgra: &renderer.bgra,
+                texture: &ov_tex,
                 dirty,
             };
 
             let nv12 = cap
                 .blt_desktop_to_nv12(&bg_tex, 1280, 720, Some(&ov))
-                .expect("blt with overlay");
+                .expect("blt with D2D overlay");
 
-            // Read back NV12 Y plane via staging texture to verify alpha blending!
             let st_desc = D3D11_TEXTURE2D_DESC {
                 Width: 1280,
                 Height: 720,
@@ -866,13 +922,9 @@ mod tests {
             let pitch = mapped.RowPitch as usize;
             let y_ptr = mapped.pData as *const u8;
 
-            // 1. Sample outside overlay (top-right corner): should be bright grey (~165-185)
             let outside_y = *y_ptr.add(10 * pitch + 1200);
-            // 2. Sample transparent corner pixel INSIDE overlay rect (dest_x + 1, dest_y + 1):
-            //    MUST match outside_y (proves per-pixel alpha works with ZERO black box!)
             let transparent_corner_y =
                 *y_ptr.add((dest_y as usize + 1) * pitch + (dest_x as usize + 1));
-            // 3. Count dark key-interior pixels inside overlay rect (proves overlay was drawn!)
             let mut darker_pixels = 0usize;
             for ry in 0..(renderer.height as usize) {
                 for rx in 0..(renderer.width as usize) {
@@ -885,7 +937,7 @@ mod tests {
             cap.context.Unmap(&st_tex, 0);
 
             println!(
-                "GPU OVERLAY TEST: outside_y={outside_y}, transparent_corner_y={transparent_corner_y}, darker_pixels={darker_pixels}"
+                "D2D GPU OVERLAY TEST: outside_y={outside_y}, transparent_corner_y={transparent_corner_y}, darker_pixels={darker_pixels}"
             );
             assert!(
                 (outside_y as i32 - transparent_corner_y as i32).abs() <= 4,
