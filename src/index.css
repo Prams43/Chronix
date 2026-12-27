@@ -41,7 +41,6 @@
   --ov-ghost-border: rgba(255, 255, 255, 0.2);
   --ov-arcade-bg: #181a21;
   --ov-arcade-border: #484e5e;
-  --ov-unlock-bg: rgba(16, 17, 20, 0.22);
   --ov-3d-hi: rgba(255, 255, 255, 0.08);
   --ov-3d-hi-active: rgba(255, 255, 255, 0.25);
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -90,13 +89,6 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     color-scheme: dark;
-  }
-
-  html.overlay-mode,
-  body.overlay-mode {
-    background-color: transparent !important;
-    overflow: hidden !important;
-    user-select: none;
   }
 
   h1,
@@ -544,18 +536,6 @@
   background-color: var(--color-crimson);
   border-radius: var(--radius-sm);
   transition: transform 240ms var(--ease-out);
-}
-
-/* Overlay Unlock Drag Frame */
-.c-overlay-unlocked {
-  border: 1px dashed var(--color-accent-edge);
-  border-radius: var(--radius-card);
-  background-color: var(--ov-unlock-bg);
-  cursor: grab;
-}
-
-.c-overlay-unlocked:active {
-  cursor: grabbing;
 }
 
 /* Keycap 3D press elevation for Tactile 3D overlay style */

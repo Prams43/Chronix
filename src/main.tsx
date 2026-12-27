@@ -1,17 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { OverlayWindowApp } from "./components/OverlayWindowApp";
 import "./index.css";
-
-const isOverlayWindow =
-  typeof window !== "undefined" &&
-  new URLSearchParams(window.location.search).get("window") === "overlay";
-
-if (isOverlayWindow) {
-  document.documentElement.classList.add("overlay-mode");
-  document.body.classList.add("overlay-mode");
-}
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -45,6 +35,8 @@ class ErrorBoundary extends React.Component<
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <ErrorBoundary>{isOverlayWindow ? <OverlayWindowApp /> : <App />}</ErrorBoundary>
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );

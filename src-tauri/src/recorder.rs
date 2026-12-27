@@ -1,7 +1,9 @@
 use crate::audio::{NativeAudioCapture, AAC_FRAME_SAMPLES, TARGET_SAMPLE_RATE};
+use crate::input_overlay::InputOverlayTracker;
 use crate::mp4_writer;
-use crate::native_capture::NativeGpuCapture;
+use crate::native_capture::{NativeGpuCapture, OverlayFrameRef};
 use crate::native_encoder::{self, NativeAudioEncoder, NativeVideoEncoder};
+use crate::overlay_renderer::{OverlayRenderSpec, OverlayRenderer};
 use crate::ring_buffer::{ReplayRingBuffer, RingBufferStats};
 use crate::session_reel::{SessionReel, ValorantLogWatcher, ValorantMatchEvent};
 use crate::settings::AppSettings;
@@ -138,6 +140,7 @@ pub struct ReplayRecorder {
     buffer: Arc<Mutex<ReplayRingBuffer>>,
     session_reel: Arc<Mutex<SessionReel>>,
     live_settings: Arc<Mutex<AppSettings>>,
+    overlay_tracker: Arc<InputOverlayTracker>,
     want_recording: Arc<AtomicBool>,
     video_thread: Option<JoinHandle<()>>,
     audio_thread: Option<JoinHandle<()>>,
@@ -152,12 +155,13 @@ pub struct ReplayRecorder {
 }
 
 impl ReplayRecorder {
-    pub fn new(initial_settings: AppSettings) -> Self {
+    pub fn new(initial_settings: AppSettings, overlay_tracker: Arc<InputOverlayTracker>) -> Self {
         let initial_lookback = initial_settings.lookback_seconds;
         Self {
             buffer: Arc::new(Mutex::new(ReplayRingBuffer::new(initial_lookback))),
             session_reel: Arc::new(Mutex::new(SessionReel::new())),
             live_settings: Arc::new(Mutex::new(initial_settings)),
+            overlay_tracker,
             want_recording: Arc::new(AtomicBool::new(false)),
             video_thread: None,
             audio_thread: None,
@@ -187,6 +191,8 @@ impl ReplayRecorder {
     pub fn update_live_settings(&self, settings: &AppSettings) {
         *self.live_settings.lock() = settings.clone();
         self.buffer.lock().set_max_seconds(settings.lookback_seconds);
+        self.overlay_tracker
+            .set_recording_active(self.is_running() && settings.overlay_enabled);
     }
 
     pub fn update_lookback(&self, seconds: u64) {
@@ -263,8 +269,12 @@ impl ReplayRecorder {
         let kills_counter = self.session_kills_detected.clone();
         let autoclips_counter = self.session_auto_clips_saved.clone();
         let auto_clip_cb = self.on_auto_clip.clone();
+        let overlay_tracker_v = self.overlay_tracker.clone();
         let origin_v = session_origin.clone();
         let settings_v = settings.clone();
+
+        self.overlay_tracker
+            .set_recording_active(settings.overlay_enabled);
 
         let (init_tx, init_rx) = std::sync::mpsc::channel::<Result<(), String>>();
 
@@ -318,6 +328,7 @@ impl ReplayRecorder {
 
             let mut kill_detector = ValorantKillDetector::new();
             let mut log_watcher = ValorantLogWatcher::new();
+            let mut overlay_renderer = OverlayRenderer::new();
             let mut last_roi_sample = Instant::now() - Duration::from_secs(1);
             let mut last_log_poll = Instant::now();
 
@@ -334,7 +345,36 @@ impl ReplayRecorder {
                 let should_sample_roi =
                     detect_enabled && last_roi_sample.elapsed() >= Duration::from_millis(150);
 
-                let (tex_opt, roi_opt) = match capture.capture_nv12_texture(8, should_sample_roi) {
+                // Bake hidden keyboard & mouse input overlay directly into recorded GPU frames
+                // when enabled — the player's monitor stays 100% clean!
+                let overlay_ref = if cfg_now.overlay_enabled {
+                    let input_now = overlay_tracker_v.current_state();
+                    let spec = OverlayRenderSpec::from_settings(&cfg_now);
+                    let dirty = overlay_renderer.render_if_dirty(&input_now, &spec, out_h);
+                    let (dest_x, dest_y) = OverlayRenderer::compute_dest_pos(
+                        &spec,
+                        out_w,
+                        out_h,
+                        overlay_renderer.width,
+                        overlay_renderer.height,
+                    );
+                    Some(OverlayFrameRef {
+                        width: overlay_renderer.width,
+                        height: overlay_renderer.height,
+                        dest_x,
+                        dest_y,
+                        bgra: &overlay_renderer.bgra,
+                        dirty,
+                    })
+                } else {
+                    None
+                };
+
+                let (tex_opt, roi_opt) = match capture.capture_nv12_texture(
+                    8,
+                    should_sample_roi,
+                    overlay_ref.as_ref(),
+                ) {
                     Ok(pair) => pair,
                     Err(_) => (None, None),
                 };
@@ -526,6 +566,7 @@ impl ReplayRecorder {
             }
 
             want_v.store(false, Ordering::SeqCst);
+            overlay_tracker_v.set_recording_active(false);
             *enc_name_arc.lock() = None;
             *backend_arc.lock() = None;
         });
@@ -628,6 +669,7 @@ impl ReplayRecorder {
 
     pub fn stop(&mut self) {
         self.want_recording.store(false, Ordering::SeqCst);
+        self.overlay_tracker.set_recording_active(false);
         self.manually_started = false;
 
         if let Some(h) = self.video_thread.take() {

@@ -29,6 +29,16 @@ use windows::Win32::Graphics::Dxgi::{
 
 const NV12_POOL_SIZE: usize = 8;
 
+/// Optional hidden BGRA input-overlay frame to composite directly onto the recorded video on GPU.
+pub struct OverlayFrameRef<'a> {
+    pub width: u32,
+    pub height: u32,
+    pub dest_x: u32,
+    pub dest_y: u32,
+    pub bgra: &'a [u8],
+    pub dirty: bool,
+}
+
 /// 100% GPU-resident DXGI Desktop Duplication + D3D11 VideoProcessor (BGRA -> NV12 + 16:9 stretch).
 ///
 /// Zero CPU frame copies! Automatically survives Valorant Stretched Res switches, Exclusive
@@ -48,6 +58,11 @@ pub struct NativeGpuCapture {
     nv12_views: Vec<ID3D11VideoProcessorOutputView>,
     pool_idx: usize,
     has_valid_frame: bool,
+    last_desktop_tex: Option<ID3D11Texture2D>,
+    last_desktop_dims: (u32, u32),
+    overlay_tex: Option<ID3D11Texture2D>,
+    overlay_view: Option<ID3D11VideoProcessorInputView>,
+    overlay_dims: (u32, u32),
     roi_staging: Option<ID3D11Texture2D>,
     roi_dims: (u32, u32),
     pub out_width: u32,
@@ -165,6 +180,11 @@ impl NativeGpuCapture {
                 nv12_views: Vec::new(),
                 pool_idx: 0,
                 has_valid_frame: false,
+                last_desktop_tex: None,
+                last_desktop_dims: (0, 0),
+                overlay_tex: None,
+                overlay_view: None,
+                overlay_dims: (0, 0),
                 roi_staging: None,
                 roi_dims: (0, 0),
                 out_width,
@@ -306,6 +326,8 @@ impl NativeGpuCapture {
             self.vp = Some(vp);
             self.nv12_views = views;
             self.vp_src_dims = (src_w, src_h);
+            // Reset overlay view so it recreates bound to the new vp_enum
+            self.overlay_view = None;
             Ok(())
         }
     }
@@ -394,12 +416,205 @@ impl NativeGpuCapture {
         })
     }
 
+    /// Ensure the GPU BGRA overlay texture & VideoProcessor input view match `(ov_w, ov_h)` and upload pixels when dirty.
+    unsafe fn prepare_overlay_stream(
+        &mut self,
+        ov: &OverlayFrameRef<'_>,
+    ) -> Result<ID3D11VideoProcessorInputView, String> {
+        let vp_enum = self.vp_enum.as_ref().ok_or("vp_enum not initialized")?;
+
+        if self.overlay_tex.is_none() || self.overlay_dims != (ov.width, ov.height) {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: ov.width,
+                Height: ov.height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut tex: Option<ID3D11Texture2D> = None;
+            self.device
+                .CreateTexture2D(&desc, None, Some(&mut tex))
+                .map_err(|e| format!("CreateTexture2D overlay failed: {e}"))?;
+            self.overlay_tex = tex;
+            self.overlay_view = None;
+            self.overlay_dims = (ov.width, ov.height);
+        }
+
+        let tex = self.overlay_tex.as_ref().ok_or("overlay texture null")?;
+
+        if ov.dirty || self.overlay_view.is_none() {
+            let row_pitch = ov.width * 4;
+            self.context.UpdateSubresource(
+                tex,
+                0,
+                None,
+                ov.bgra.as_ptr() as *const std::ffi::c_void,
+                row_pitch,
+                0,
+            );
+        }
+
+        if self.overlay_view.is_none() {
+            let in_view_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
+                FourCC: 0,
+                ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
+                Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 {
+                    Texture2D: D3D11_TEX2D_VPIV {
+                        MipSlice: 0,
+                        ArraySlice: 0,
+                    },
+                },
+            };
+            let res: ID3D11Resource = tex.cast().map_err(|e| e.to_string())?;
+            let mut iv: Option<ID3D11VideoProcessorInputView> = None;
+            self.video_device
+                .CreateVideoProcessorInputView(&res, vp_enum, &in_view_desc, Some(&mut iv))
+                .map_err(|e| format!("CreateVideoProcessorInputView overlay failed: {e}"))?;
+            self.overlay_view = iv;
+        }
+
+        Ok(self.overlay_view.clone().unwrap())
+    }
+
+    /// Composite `src_tex` (Stream 0) + optional hidden BGRA `overlay` (Stream 1) into the next NV12 pool texture.
+    unsafe fn blt_desktop_to_nv12(
+        &mut self,
+        src_tex: &ID3D11Texture2D,
+        src_w: u32,
+        src_h: u32,
+        overlay: Option<&OverlayFrameRef<'_>>,
+    ) -> Result<ID3D11Texture2D, String> {
+        self.ensure_video_processor(src_w, src_h)?;
+
+        // Prepare Stream 1 BEFORE borrowing vp_enum/vp mutably/immutably
+        let overlay_iv = if let Some(ov) = overlay {
+            match self.prepare_overlay_stream(ov) {
+                Ok(iv) => Some((iv, ov)),
+                Err(_) => None,
+            }
+        } else {
+            None
+        };
+
+        let vp_enum = self.vp_enum.as_ref().unwrap();
+        let vp = self.vp.as_ref().unwrap();
+
+        let in_view_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
+            FourCC: 0,
+            ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
+            Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 {
+                Texture2D: D3D11_TEX2D_VPIV {
+                    MipSlice: 0,
+                    ArraySlice: 0,
+                },
+            },
+        };
+
+        let src_res: ID3D11Resource = src_tex.cast().map_err(|e| e.to_string())?;
+        let mut in_view_opt: Option<ID3D11VideoProcessorInputView> = None;
+        self.video_device
+            .CreateVideoProcessorInputView(&src_res, vp_enum, &in_view_desc, Some(&mut in_view_opt))
+            .map_err(|e| format!("CreateVideoProcessorInputView failed: {e}"))?;
+        let in_view = in_view_opt.ok_or("VP input view null")?;
+
+        self.pool_idx = (self.pool_idx + 1) % self.nv12_pool.len();
+        let out_view = &self.nv12_views[self.pool_idx];
+
+        let blt_res = if let Some((ov_view, ov)) = overlay_iv {
+            let ov_src = RECT {
+                left: 0,
+                top: 0,
+                right: ov.width as i32,
+                bottom: ov.height as i32,
+            };
+            let ov_dst = RECT {
+                left: ov.dest_x as i32,
+                top: ov.dest_y as i32,
+                right: (ov.dest_x + ov.width).min(self.out_width) as i32,
+                bottom: (ov.dest_y + ov.height).min(self.out_height) as i32,
+            };
+            self.video_context
+                .VideoProcessorSetStreamSourceRect(vp, 1, true, Some(&ov_src));
+            self.video_context
+                .VideoProcessorSetStreamDestRect(vp, 1, true, Some(&ov_dst));
+            self.video_context
+                .VideoProcessorSetStreamAlpha(vp, 1, true, 1.0);
+
+            let mut streams = [
+                D3D11_VIDEO_PROCESSOR_STREAM {
+                    Enable: true.into(),
+                    OutputIndex: 0,
+                    InputFrameOrField: 0,
+                    PastFrames: 0,
+                    FutureFrames: 0,
+                    ppPastSurfaces: std::ptr::null_mut(),
+                    pInputSurface: std::mem::ManuallyDrop::new(Some(in_view)),
+                    ppFutureSurfaces: std::ptr::null_mut(),
+                    ppPastSurfacesRight: std::ptr::null_mut(),
+                    pInputSurfaceRight: std::mem::ManuallyDrop::new(None),
+                    ppFutureSurfacesRight: std::ptr::null_mut(),
+                },
+                D3D11_VIDEO_PROCESSOR_STREAM {
+                    Enable: true.into(),
+                    OutputIndex: 0,
+                    InputFrameOrField: 0,
+                    PastFrames: 0,
+                    FutureFrames: 0,
+                    ppPastSurfaces: std::ptr::null_mut(),
+                    pInputSurface: std::mem::ManuallyDrop::new(Some(ov_view)),
+                    ppFutureSurfaces: std::ptr::null_mut(),
+                    ppPastSurfacesRight: std::ptr::null_mut(),
+                    pInputSurfaceRight: std::mem::ManuallyDrop::new(None),
+                    ppFutureSurfacesRight: std::ptr::null_mut(),
+                },
+            ];
+
+            let res = self.video_context.VideoProcessorBlt(vp, out_view, 0, &streams);
+            std::mem::ManuallyDrop::drop(&mut streams[0].pInputSurface);
+            std::mem::ManuallyDrop::drop(&mut streams[1].pInputSurface);
+            res
+        } else {
+            let mut streams = [D3D11_VIDEO_PROCESSOR_STREAM {
+                Enable: true.into(),
+                OutputIndex: 0,
+                InputFrameOrField: 0,
+                PastFrames: 0,
+                FutureFrames: 0,
+                ppPastSurfaces: std::ptr::null_mut(),
+                pInputSurface: std::mem::ManuallyDrop::new(Some(in_view)),
+                ppFutureSurfaces: std::ptr::null_mut(),
+                ppPastSurfacesRight: std::ptr::null_mut(),
+                pInputSurfaceRight: std::mem::ManuallyDrop::new(None),
+                ppFutureSurfacesRight: std::ptr::null_mut(),
+            }];
+
+            let res = self.video_context.VideoProcessorBlt(vp, out_view, 0, &streams);
+            std::mem::ManuallyDrop::drop(&mut streams[0].pInputSurface);
+            res
+        };
+
+        blt_res.map_err(|e| format!("VideoProcessorBlt failed: {e}"))?;
+        self.context.Flush();
+        self.has_valid_frame = true;
+        Ok(self.nv12_pool[self.pool_idx].clone())
+    }
+
     /// Acquire the latest desktop/game frame on GPU, convert BGRA -> NV12 + stretch 16:9 on GPU,
+    /// optionally composite a hidden BGRA input overlay directly into the recorded video frame,
     /// and optionally extract the tiny top-right killfeed ROI for Vanguard-safe auto-clip detection.
     pub fn capture_nv12_texture(
         &mut self,
         timeout_ms: u32,
         sample_killfeed_roi: bool,
+        overlay: Option<&OverlayFrameRef<'_>>,
     ) -> Result<(Option<ID3D11Texture2D>, Option<KillfeedRoiFrame>), String> {
         if self.duplication.is_none() {
             if self.ensure_duplication().is_err() {
@@ -439,62 +654,47 @@ impl NativeGpuCapture {
                                 None
                             };
 
-                            self.ensure_video_processor(desc.Width, desc.Height)?;
+                            // Cache a clean GPU copy of the raw game frame when overlay is active so
+                            // static-screen timeouts still re-composite live 60 FPS key/mouse animations!
+                            if overlay.is_some() && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM {
+                                if self.last_desktop_tex.is_none()
+                                    || self.last_desktop_dims != (desc.Width, desc.Height)
+                                {
+                                    let copy_desc = D3D11_TEXTURE2D_DESC {
+                                        Width: desc.Width,
+                                        Height: desc.Height,
+                                        MipLevels: 1,
+                                        ArraySize: 1,
+                                        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                                        SampleDesc: DXGI_SAMPLE_DESC {
+                                            Count: 1,
+                                            Quality: 0,
+                                        },
+                                        Usage: D3D11_USAGE_DEFAULT,
+                                        BindFlags: (D3D11_BIND_RENDER_TARGET.0
+                                            | D3D11_BIND_SHADER_RESOURCE.0)
+                                            as u32,
+                                        CPUAccessFlags: 0,
+                                        MiscFlags: 0,
+                                    };
+                                    let mut cached: Option<ID3D11Texture2D> = None;
+                                    if self
+                                        .device
+                                        .CreateTexture2D(&copy_desc, None, Some(&mut cached))
+                                        .is_ok()
+                                    {
+                                        self.last_desktop_tex = cached;
+                                        self.last_desktop_dims = (desc.Width, desc.Height);
+                                    }
+                                }
+                                if let Some(ref cached) = self.last_desktop_tex {
+                                    self.context.CopyResource(cached, &src_tex);
+                                }
+                            }
 
-                            let vp_enum = self.vp_enum.as_ref().unwrap();
-                            let vp = self.vp.as_ref().unwrap();
-
-                            let in_view_desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
-                                FourCC: 0,
-                                ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
-                                Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0 {
-                                    Texture2D: D3D11_TEX2D_VPIV {
-                                        MipSlice: 0,
-                                        ArraySlice: 0,
-                                    },
-                                },
-                            };
-
-                            let src_res: ID3D11Resource =
-                                src_tex.cast().map_err(|e| e.to_string())?;
-                            let mut in_view_opt: Option<ID3D11VideoProcessorInputView> = None;
-                            self.video_device
-                                .CreateVideoProcessorInputView(
-                                    &src_res,
-                                    vp_enum,
-                                    &in_view_desc,
-                                    Some(&mut in_view_opt),
-                                )
-                                .map_err(|e| format!("CreateVideoProcessorInputView failed: {e}"))?;
-                            let in_view = in_view_opt.ok_or("VP input view null")?;
-
-                            self.pool_idx = (self.pool_idx + 1) % self.nv12_pool.len();
-                            let out_view = &self.nv12_views[self.pool_idx];
-
-                            let mut streams = [D3D11_VIDEO_PROCESSOR_STREAM {
-                                Enable: true.into(),
-                                OutputIndex: 0,
-                                InputFrameOrField: 0,
-                                PastFrames: 0,
-                                FutureFrames: 0,
-                                ppPastSurfaces: std::ptr::null_mut(),
-                                pInputSurface: std::mem::ManuallyDrop::new(Some(in_view)),
-                                ppFutureSurfaces: std::ptr::null_mut(),
-                                ppPastSurfacesRight: std::ptr::null_mut(),
-                                pInputSurfaceRight: std::mem::ManuallyDrop::new(None),
-                                ppFutureSurfacesRight: std::ptr::null_mut(),
-                            }];
-
-                            let blt_res = self
-                                .video_context
-                                .VideoProcessorBlt(vp, out_view, 0, &streams);
-
-                            std::mem::ManuallyDrop::drop(&mut streams[0].pInputSurface);
-                            blt_res.map_err(|e| format!("VideoProcessorBlt failed: {e}"))?;
-                            self.context.Flush();
-                            self.has_valid_frame = true;
-
-                            Ok((self.nv12_pool[self.pool_idx].clone(), roi))
+                            let nv12 =
+                                self.blt_desktop_to_nv12(&src_tex, desc.Width, desc.Height, overlay)?;
+                            Ok((nv12, roi))
                         })();
 
                     let _ = dupl.ReleaseFrame();
@@ -514,14 +714,26 @@ impl NativeGpuCapture {
                         }
                     }
                 }
-                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => Ok((
-                    if self.has_valid_frame {
-                        Some(self.nv12_pool[self.pool_idx].clone())
-                    } else {
-                        None
-                    },
-                    None,
-                )),
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {
+                    // Screen pixels didn't change, but if the hidden input overlay changed (key press
+                    // or mouse flick), re-composite cleanly onto our cached GPU game frame!
+                    if let (Some(ov), Some(cached)) = (overlay, self.last_desktop_tex.clone()) {
+                        if ov.dirty {
+                            let (cw, ch) = self.last_desktop_dims;
+                            if let Ok(nv12) = self.blt_desktop_to_nv12(&cached, cw, ch, Some(ov)) {
+                                return Ok((Some(nv12), None));
+                            }
+                        }
+                    }
+                    Ok((
+                        if self.has_valid_frame {
+                            Some(self.nv12_pool[self.pool_idx].clone())
+                        } else {
+                            None
+                        },
+                        None,
+                    ))
+                }
                 Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
                     self.duplication = None;
                     Ok((
@@ -553,4 +765,136 @@ impl NativeGpuCapture {
 #[allow(dead_code)]
 fn _check_format() {
     let _ = DXGI_FORMAT_B8G8R8A8_UNORM;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input_overlay::InputOverlayState;
+    use crate::overlay_renderer::{OverlayRenderSpec, OverlayRenderer};
+    use crate::settings::AppSettings;
+
+    /// Verifies on real GPU hardware that D3D11 VideoProcessor Stream 1 alpha-blends our
+    /// BGRA overlay cleanly onto a background frame with ZERO black-box artifacts.
+    #[test]
+    #[ignore]
+    fn live_gpu_overlay_composite_test() {
+        let mut cap = NativeGpuCapture::new(1280, 720, true).expect("NativeGpuCapture init");
+        let mut renderer = OverlayRenderer::new();
+        let mut settings = AppSettings::default();
+        settings.overlay_style = "slant-wire".to_string();
+        settings.overlay_scale = 1.0;
+        let spec = OverlayRenderSpec::from_settings(&settings);
+        let input = InputOverlayState {
+            keys_mask: (1 << 8) | (1 << 15), // W + D active
+            mouse_mask: 1,
+            mouse_x: 0.6,
+            mouse_y: -0.2,
+            scroll: 0,
+        };
+        let dirty = renderer.render_if_dirty(&input, &spec, 720);
+        let (dest_x, dest_y) =
+            OverlayRenderer::compute_dest_pos(&spec, 1280, 720, renderer.width, renderer.height);
+
+        // Create a uniform mid-bright grey BGRA background texture (RGB = 180,180,180)
+        unsafe {
+            let bg_pixels = vec![180u8; 1280 * 720 * 4];
+            let bg_desc = D3D11_TEXTURE2D_DESC {
+                Width: 1280,
+                Height: 720,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut bg_tex: Option<ID3D11Texture2D> = None;
+            cap.device
+                .CreateTexture2D(&bg_desc, None, Some(&mut bg_tex))
+                .expect("bg tex");
+            let bg_tex = bg_tex.unwrap();
+            cap.context.UpdateSubresource(
+                &bg_tex,
+                0,
+                None,
+                bg_pixels.as_ptr() as *const std::ffi::c_void,
+                1280 * 4,
+                0,
+            );
+
+            let ov = OverlayFrameRef {
+                width: renderer.width,
+                height: renderer.height,
+                dest_x,
+                dest_y,
+                bgra: &renderer.bgra,
+                dirty,
+            };
+
+            let nv12 = cap
+                .blt_desktop_to_nv12(&bg_tex, 1280, 720, Some(&ov))
+                .expect("blt with overlay");
+
+            // Read back NV12 Y plane via staging texture to verify alpha blending!
+            let st_desc = D3D11_TEXTURE2D_DESC {
+                Width: 1280,
+                Height: 720,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_NV12,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+            };
+            let mut st_tex: Option<ID3D11Texture2D> = None;
+            cap.device
+                .CreateTexture2D(&st_desc, None, Some(&mut st_tex))
+                .expect("staging nv12");
+            let st_tex = st_tex.unwrap();
+            cap.context.CopyResource(&st_tex, &nv12);
+
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            cap.context
+                .Map(&st_tex, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .expect("map nv12");
+
+            let pitch = mapped.RowPitch as usize;
+            let y_ptr = mapped.pData as *const u8;
+
+            // 1. Sample outside overlay (top-right corner): should be bright grey (~165-185)
+            let outside_y = *y_ptr.add(10 * pitch + 1200);
+            // 2. Sample transparent corner pixel INSIDE overlay rect (dest_x + 1, dest_y + 1):
+            //    MUST match outside_y (proves per-pixel alpha works with ZERO black box!)
+            let transparent_corner_y =
+                *y_ptr.add((dest_y as usize + 1) * pitch + (dest_x as usize + 1));
+            // 3. Count dark key-interior pixels inside overlay rect (proves overlay was drawn!)
+            let mut darker_pixels = 0usize;
+            for ry in 0..(renderer.height as usize) {
+                for rx in 0..(renderer.width as usize) {
+                    let yv = *y_ptr.add((dest_y as usize + ry) * pitch + (dest_x as usize + rx));
+                    if (yv as u16) + 40 < (outside_y as u16) {
+                        darker_pixels += 1;
+                    }
+                }
+            }
+            cap.context.Unmap(&st_tex, 0);
+
+            println!(
+                "GPU OVERLAY TEST: outside_y={outside_y}, transparent_corner_y={transparent_corner_y}, darker_pixels={darker_pixels}"
+            );
+            assert!(
+                (outside_y as i32 - transparent_corner_y as i32).abs() <= 4,
+                "Transparent corner should preserve background (no black box!)"
+            );
+            assert!(
+                darker_pixels > 4000,
+                "Overlay keys should be visibly composited into NV12!"
+            );
+        }
+    }
 }

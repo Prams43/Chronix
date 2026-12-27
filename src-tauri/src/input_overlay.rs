@@ -9,6 +9,7 @@
 //! - Automatically sleeps at 0% CPU whenever both the live overlay window and the settings preview
 //!   tab are inactive.
 
+use parking_lot::Mutex;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
@@ -77,12 +78,22 @@ static RAW_WHEEL: AtomicI32 = AtomicI32::new(0);
 
 pub struct InputOverlayTracker {
     preview_active: Arc<AtomicBool>,
+    recording_active: Arc<AtomicBool>,
+    latest_state: Arc<Mutex<InputOverlayState>>,
 }
 
 impl InputOverlayTracker {
     pub fn new() -> Self {
         Self {
             preview_active: Arc::new(AtomicBool::new(false)),
+            recording_active: Arc::new(AtomicBool::new(false)),
+            latest_state: Arc::new(Mutex::new(InputOverlayState {
+                keys_mask: 0,
+                mouse_mask: 0,
+                mouse_x: 0.0,
+                mouse_y: 0.0,
+                scroll: 0,
+            })),
         }
     }
 
@@ -90,13 +101,23 @@ impl InputOverlayTracker {
         self.preview_active.store(active, Ordering::SeqCst);
     }
 
+    pub fn set_recording_active(&self, active: bool) {
+        self.recording_active.store(active, Ordering::SeqCst);
+    }
+
+    pub fn current_state(&self) -> InputOverlayState {
+        *self.latest_state.lock()
+    }
+
     pub fn spawn(&self, app: AppHandle) {
         // 1. Background Raw Input message-only window for cursor-locked FPS mouse movement deltas
         #[cfg(target_os = "windows")]
         thread::spawn(run_raw_mouse_message_loop);
 
-        // 2. Adaptive 60 Hz state emitter (sleeps cleanly when neither overlay nor preview is active)
+        // 2. Adaptive 60 Hz sampler (sleeps cleanly at 0% CPU when neither recording-overlay nor preview is active)
         let preview_flag = self.preview_active.clone();
+        let recording_flag = self.recording_active.clone();
+        let latest_arc = self.latest_state.clone();
         thread::spawn(move || {
             let mut smooth_x: f32 = 0.0;
             let mut smooth_y: f32 = 0.0;
@@ -111,11 +132,11 @@ impl InputOverlayTracker {
             };
 
             loop {
-                let overlay_open = app.get_webview_window("overlay").is_some();
+                let rec_open = recording_flag.load(Ordering::Relaxed);
                 let preview_open =
                     preview_flag.load(Ordering::Relaxed) && app.get_webview_window("main").is_some();
 
-                if !overlay_open && !preview_open {
+                if !rec_open && !preview_open {
                     // Drain any accumulated deltas while dormant and sleep cleanly (0% CPU)
                     RAW_DX.swap(0, Ordering::Relaxed);
                     RAW_DY.swap(0, Ordering::Relaxed);
@@ -170,9 +191,7 @@ impl InputOverlayTracker {
 
                 if state != last_emitted {
                     last_emitted = state;
-                    if overlay_open {
-                        let _ = app.emit_to("overlay", "input-overlay-state", state);
-                    }
+                    *latest_arc.lock() = state;
                     if preview_open {
                         let _ = app.emit_to("main", "input-overlay-state", state);
                     }

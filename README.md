@@ -49,7 +49,7 @@ Grab the latest Windows 10/11 (64-bit) build from [**GitHub Releases**](https://
 ### Quick Start
 
 1. Open **Chronix** and choose your lookback duration (`30 s` to `5 min`, default `3 min`).
-2. Optional: open **Overlay** to turn on the live keyboard &amp; mouse input overlay, pick one of 5 styles, and set size, opacity, and screen position.
+2. Optional: open **Overlay** to enable the hidden keyboard &amp; mouse input overlay (invisible while playing, automatically baked into your saved MP4 clips), pick one of 5 styles, and set size, opacity, and video position.
 3. Go to **Games &amp; Hotkeys** to record any custom keybind (keyboard combo or side mouse button like `Mouse4` / `Mouse5`) and add any game executable (such as `VALORANT-Win64-Shipping.exe` or `PointBlank.exe`).
 4. Click **Gaming Mode** (or close the window) to minimize Chronix to the Windows System Tray with **0 MB UI RAM**.
 5. Launch your game. Recording starts automatically in RAM. Press your custom hotkey anytime to save the last 3 minutes, or let **Auto-Clip** stitch your VALORANT kills into a single match highlight reel automatically.
@@ -69,10 +69,11 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 
 ## Features
 
-- **Live Keyboard &amp; Mouse Input Overlay (5 Built-In Styles):**
-  - Shows pressed FPS keys, mouse clicks (`LMB`, `RMB`, `MMB`, `Mouse4`, `Mouse5`), scroll wheel direction, and a **live mouse movement direction radar** powered by native Windows Raw Input (`RIDEV_INPUTSINK`) so it tracks flicks even inside cursor-locked FPS games.
+- **Hidden Recording-Only Input Overlay (5 Built-In Styles):**
+  - **100% clean gameplay screen:** Nothing appears on your monitor while playing. Chronix composites your live keyboard &amp; mouse overlay directly into the recorded NV12 frames on the GPU (`D3D11 VideoProcessor` Stream 1), so it only appears inside your saved `.mp4` replays and auto-clip reels (even in Exclusive Fullscreen games, with 0 MB extra UI RAM).
+  - Shows pressed FPS keys, mouse clicks (`LMB`, `RMB`, `MMB`, `Mouse4`, `Mouse5`), scroll wheel direction, and a **live mouse movement direction radar** powered by native Windows Raw Input (`RIDEV_INPUTSINK`).
   - **5 Distinct Styles:** `Slant Wire`, `Tactile 3D`, `Chronix Crimson`, `Minimal Ghost`, and `Arcade Contrast`.
-  - Customize **size (`50%` to `160%`)**, **opacity (`35%` to `100%`)**, **screen anchor or unlocked drag position**, click-through lock, full FPS vs compact WASD keys, and keyboard/mouse/radar toggles.
+  - Customize **size (`50%` to `160%`)**, **opacity (`35%` to `100%`)**, **video corner position**, full FPS vs compact WASD keys, and keyboard/mouse/radar toggles with an interactive real-time preview.
 - **RAM Ring Buffer (15 s to 10 min lookback):** Continuously buffers encoded H.264/HEVC video and AAC audio in RAM with **zero disk writes** until you save.
 - **Universal Custom Keybind Recorder &amp; Conflict-Free Hotkey Engine:**
   - Record any custom keyboard shortcut (`Ctrl/Alt/Shift/Win` + `A-Z`, `0-9`, `F1-F24`, `Numpad`, punctuation, navigation) or side mouse buttons (`Mouse4`, `Mouse5`, `MiddleMouse`).
@@ -114,7 +115,7 @@ Native WASAPI Audio (Game + Mic) --> Media Foundation AAC-LC Encoder --> RAM Rin
                                                                                   v
                                                                    Pure-Rust MP4 Writer (.mp4)
 
-Windows Raw Input (RIDEV_INPUTSINK) + 60 Hz Key State --> Transparent Always-on-Top Overlay
+Windows Raw Input (RIDEV_INPUTSINK) + Pure-Rust BGRA Rasterizer --> GPU Stream 1 Composite (in video only)
 ```
 
 ## Build from Source

@@ -6,7 +6,7 @@ pub mod input_overlay;
 pub mod mp4_writer;
 pub mod native_capture;
 pub mod native_encoder;
-pub mod overlay_window;
+pub mod overlay_renderer;
 pub mod recorder;
 pub mod ring_buffer;
 pub mod session_reel;
@@ -105,24 +105,6 @@ fn set_overlay_preview_active(state: State<'_, AppState>, active: bool) {
 }
 
 #[tauri::command]
-fn save_overlay_position(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    x: i32,
-    y: i32,
-) -> Result<(), String> {
-    let mut cfg = state.settings.lock();
-    cfg.overlay_position = "custom".to_string();
-    cfg.overlay_x = x;
-    cfg.overlay_y = y;
-    let snapshot = cfg.clone();
-    drop(cfg);
-    snapshot.save()?;
-    let _ = app.emit_to("main", "settings-updated", &snapshot);
-    Ok(())
-}
-
-#[tauri::command]
 async fn save_settings(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -150,9 +132,6 @@ async fn save_settings(
 
     new_settings.save()?;
     *state.settings.lock() = new_settings.clone();
-
-    // Sync transparent always-on-top Input Overlay window immediately
-    overlay_window::sync_overlay_window(&app, &new_settings);
 
     let recorder_arc = state.recorder.clone();
     let settings_clone = new_settings.clone();
@@ -331,7 +310,10 @@ pub fn run() {
 
     let state = AppState {
         settings: Arc::new(Mutex::new(initial_settings.clone())),
-        recorder: Arc::new(Mutex::new(ReplayRecorder::new(initial_settings.clone()))),
+        recorder: Arc::new(Mutex::new(ReplayRecorder::new(
+            initial_settings.clone(),
+            overlay_tracker.clone(),
+        ))),
         hotkeys: hotkeys.clone(),
         overlay_tracker: overlay_tracker.clone(),
         should_exit: Arc::new(AtomicBool::new(false)),
@@ -343,7 +325,6 @@ pub fn run() {
     let recorder_for_cb = state.recorder.clone();
     let hotkeys_for_setup = hotkeys.clone();
     let overlay_tracker_for_setup = overlay_tracker.clone();
-    let overlay_initial_settings = initial_settings.clone();
 
     let app = tauri::Builder::default()
         .manage(state)
@@ -373,11 +354,8 @@ pub fn run() {
                 let _ = save_replay_internal(&hk_handle, None);
             });
 
-            // 2b. Native Raw Input keyboard & mouse overlay tracker + initial overlay window sync
+            // 2b. Native Raw Input keyboard & mouse tracker (composites into recorded video only; screen stays clean!)
             overlay_tracker_for_setup.spawn(handle.clone());
-            if overlay_initial_settings.overlay_enabled {
-                overlay_window::sync_overlay_window(&handle, &overlay_initial_settings);
-            }
 
             // 3. Background game process detector (Valorant, CS2, Point Blank, etc.)
             game_detector::spawn_game_detector(
@@ -402,7 +380,6 @@ pub fn run() {
             get_settings,
             set_hotkey_capture_paused,
             set_overlay_preview_active,
-            save_overlay_position,
             save_settings,
             get_status,
             start_buffer,

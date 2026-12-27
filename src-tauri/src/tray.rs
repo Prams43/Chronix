@@ -93,7 +93,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = clone.save();
                     clone
                 };
-                crate::overlay_window::sync_overlay_window(app, &updated);
+                state.recorder.lock().update_live_settings(&updated);
                 let _ = app.emit_to("main", "settings-updated", &updated);
             }
             "open_folder" => {
@@ -104,9 +104,6 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "quit" => {
                 let state = app.state::<AppState>();
                 state.should_exit.store(true, Ordering::SeqCst);
-                if let Some(ov) = app.get_webview_window("overlay") {
-                    let _ = ov.close();
-                }
                 state.recorder.lock().stop();
                 app.exit(0);
             }

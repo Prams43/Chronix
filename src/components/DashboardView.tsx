@@ -285,8 +285,8 @@ export const DashboardView: React.FC<Props> = ({
             <p className="text-sm font-semibold text-ink">Input Overlay</p>
             <p className="mt-1 text-xs text-muted">
               {settings.overlayEnabled
-                ? `On (${Math.round(settings.overlayScale * 100)}% scale)`
-                : "Live keyboard & mouse HUD"}
+                ? `In clips only (${Math.round(settings.overlayScale * 100)}% scale)`
+                : "Baked into clips, hidden in-game"}
             </p>
           </div>
           <button
