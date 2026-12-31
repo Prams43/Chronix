@@ -60,7 +60,7 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave, onOpe
     }
     invoke<DisplayInfo[]>("list_displays")
       .then((list) => setDisplays(list))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const isDirty =
@@ -432,10 +432,10 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave, onOpe
                   disabled={browsing}
                   onClick={() => void handleBrowseFolder()}
                   className="c-btn-sec shrink-0 px-3 text-xs"
-                  title="Browse for a custom clips folder"
+                  title="Change the folder where Chronix saves clips"
                 >
                   <FolderSearch className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Browse</span>
+                  <span>Change folder</span>
                 </button>
                 <button
                   type="button"
