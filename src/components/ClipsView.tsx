@@ -3,6 +3,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   Film,
   FolderOpen,
+  FolderSearch,
   Scissors,
   Send,
   Smartphone,
@@ -16,10 +17,12 @@ import { ClipItem, formatBytes, formatDuration } from "../types";
 
 interface Props {
   clips: ClipItem[];
+  outputDir: string;
   permanentDelete: boolean;
   onTogglePermanentDelete: (permanent: boolean) => void;
   onRefresh: () => void;
   onOpenFolder: () => void;
+  onChangeFolder: () => Promise<void>;
   onDelete: (path: string) => Promise<void>;
   onDeleteMany: (paths: string[]) => Promise<void>;
   onTrim: (path: string, start: number, end: number) => Promise<void>;
@@ -33,10 +36,12 @@ const VIDEO_POSTER =
 
 export const ClipsView: React.FC<Props> = ({
   clips,
+  outputDir,
   permanentDelete,
   onTogglePermanentDelete,
   onRefresh,
   onOpenFolder,
+  onChangeFolder,
   onDelete,
   onDeleteMany,
   onTrim,
@@ -184,19 +189,22 @@ export const ClipsView: React.FC<Props> = ({
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[1160px] flex-col overflow-hidden px-7 py-5">
       {/* Flat Header Row */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl text-ink">
             <span>Clips </span>
             <span className="c-num text-lg font-normal text-muted">({clips.length})</span>
           </h1>
-          <p className="mt-0.5 text-sm text-ink-2">
-            Play, trim losslessly, compress under 10 MB for Discord, export 9:16 vertical, or batch delete clips.
+          <p
+            className="mt-0.5 max-w-[440px] truncate text-xs text-muted"
+            title={outputDir || "Videos\\Chronix"}
+          >
+            Folder: <span className="text-ink-2">{outputDir || "Videos\\Chronix"}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <label
-            className="flex cursor-pointer items-center gap-2.5 text-xs"
+            className="flex cursor-pointer items-center gap-2 text-xs"
             title={
               permanentDelete
                 ? "Permanent delete is ON: deleted clips cannot be recovered"
@@ -218,6 +226,17 @@ export const ClipsView: React.FC<Props> = ({
           <button type="button" onClick={onRefresh} className="c-btn-sec c-btn-sm">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!!busyAction}
+            onClick={() => void runAction("change-folder", onChangeFolder)}
+            className="c-btn-sec c-btn-sm"
+            title="Choose a custom folder to save and browse clips"
+          >
+            <FolderSearch className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Change folder</span>
           </button>
 
           <button type="button" onClick={onOpenFolder} className="c-btn-sec c-btn-sm">
@@ -280,9 +299,20 @@ export const ClipsView: React.FC<Props> = ({
           <p className="mt-1.5 max-w-[42ch] text-sm text-muted">
             Instant replays saved via hotkey and automatic VALORANT highlight reels appear here right away.
           </p>
-          <button type="button" onClick={onGoHome} className="c-btn mt-5">
-            <span>Go to Home</span>
-          </button>
+          <div className="mt-5 flex items-center gap-2.5">
+            <button type="button" onClick={onGoHome} className="c-btn">
+              <span>Go to Home</span>
+            </button>
+            <button
+              type="button"
+              disabled={!!busyAction}
+              onClick={() => void runAction("change-folder", onChangeFolder)}
+              className="c-btn-sec"
+            >
+              <FolderSearch className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Choose folder</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden pt-4">

@@ -270,9 +270,37 @@ fn delete_clips(
 }
 
 #[tauri::command]
-fn open_clips_folder(state: State<'_, AppState>) -> Result<(), String> {
-    let dir = state.settings.lock().output_dir.clone();
+fn open_clips_folder(state: State<'_, AppState>, custom_dir: Option<String>) -> Result<(), String> {
+    let dir = custom_dir
+        .map(|d| d.trim().to_string())
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| state.settings.lock().output_dir.clone());
     clips::open_folder(&dir)
+}
+
+#[tauri::command]
+async fn pick_clips_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    initial_dir: Option<String>,
+) -> Result<Option<String>, String> {
+    let start_dir = initial_dir
+        .map(|d| d.trim().to_string())
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| state.settings.lock().output_dir.clone());
+
+    #[cfg(target_os = "windows")]
+    let owner_hwnd = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+
+    #[cfg(not(target_os = "windows"))]
+    let owner_hwnd: Option<isize> = None;
+
+    tauri::async_runtime::spawn_blocking(move || clips::pick_folder(&start_dir, owner_hwnd))
+        .await
+        .map_err(|e| format!("Task join error: {e}"))?
 }
 
 #[tauri::command]
@@ -412,6 +440,7 @@ pub fn run() {
             delete_clip,
             delete_clips,
             open_clips_folder,
+            pick_clips_folder,
             trim_clip,
             compress_for_discord,
             export_vertical_clip,

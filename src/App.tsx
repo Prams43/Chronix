@@ -216,6 +216,7 @@ export function App() {
   };
 
   const handleSaveSettings = async (updated: AppSettings, silent = false) => {
+    const prevDir = settings?.outputDir;
     if (!isTauriRuntime()) {
       setSettings(updated);
       if (!silent) pushToast("success", "Settings saved.");
@@ -226,7 +227,32 @@ export function App() {
         newSettings: updated,
       });
       setSettings(saved);
+      if (prevDir !== undefined && saved.outputDir !== prevDir) {
+        await refreshClips();
+      }
       if (!silent) pushToast("success", "Settings saved.");
+    } catch (err) {
+      pushToast("error", String(err));
+    }
+  };
+
+  const handleChangeClipsFolder = async () => {
+    if (!settings) return;
+    if (!isTauriRuntime()) {
+      pushToast("success", "Folder picker requires the desktop app.");
+      return;
+    }
+    try {
+      const picked = await invoke<string | null>("pick_clips_folder", {
+        initialDir: settings.outputDir,
+      });
+      if (!picked || picked === settings.outputDir) return;
+      const saved = await invoke<AppSettings>("save_settings", {
+        newSettings: { ...settings, outputDir: picked },
+      });
+      setSettings(saved);
+      await refreshClips();
+      pushToast("success", `Clips folder set to ${saved.outputDir}`);
     } catch (err) {
       pushToast("error", String(err));
     }
@@ -560,6 +586,7 @@ export function App() {
         {section === "clips" && (
           <ClipsView
             clips={clips}
+            outputDir={settings?.outputDir ?? ""}
             permanentDelete={settings?.permanentDeleteClips ?? false}
             onTogglePermanentDelete={(permanent) => {
               if (!settings) return;
@@ -567,6 +594,7 @@ export function App() {
             }}
             onRefresh={refreshClips}
             onOpenFolder={() => isTauriRuntime() && invoke("open_clips_folder")}
+            onChangeFolder={handleChangeClipsFolder}
             onDelete={handleDeleteClip}
             onDeleteMany={handleDeleteClips}
             onTrim={handleTrimClip}
@@ -581,6 +609,9 @@ export function App() {
             settings={settings}
             probe={probe}
             onSave={(updated) => handleSaveSettings(updated, false)}
+            onOpenFolder={(dir) =>
+              isTauriRuntime() && invoke("open_clips_folder", { customDir: dir })
+            }
           />
         )}
 

@@ -198,10 +198,6 @@ pub struct AppSettings {
 
 impl Default for AppSettings {
     fn default() -> Self {
-        let default_dir = UserDirs::new()
-            .and_then(|u| u.video_dir().map(|p| p.join("Chronix")))
-            .unwrap_or_else(|| PathBuf::from("ChronixClips"));
-
         Self {
             lookback_seconds: 180, // 3 minutes default!
             fps: 60,
@@ -220,7 +216,7 @@ impl Default for AppSettings {
             auto_clip_always_detect: false,
             auto_clip_combine_reel: true,
             save_hotkey: "Alt+F8".to_string(),
-            output_dir: default_dir.to_string_lossy().to_string(),
+            output_dir: Self::default_output_dir(),
             capture_system_audio: true,
             capture_mic: false,
             system_volume: 1.0,
@@ -274,6 +270,14 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
+    pub fn default_output_dir() -> String {
+        UserDirs::new()
+            .and_then(|u| u.video_dir().map(|p| p.join("Chronix")))
+            .unwrap_or_else(|| PathBuf::from("ChronixClips"))
+            .to_string_lossy()
+            .to_string()
+    }
+
     pub fn config_path() -> PathBuf {
         let base = directories::ProjectDirs::from("com", "chronix", "Chronix")
             .map(|p| p.config_dir().to_path_buf())
@@ -302,7 +306,8 @@ impl AppSettings {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("Failed creating config dir: {e}"))?;
         }
-        let _ = fs::create_dir_all(&self.output_dir);
+        fs::create_dir_all(&self.output_dir)
+            .map_err(|e| format!("Invalid or inaccessible clips folder '{}': {e}", self.output_dir))?;
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| format!("Failed serializing settings: {e}"))?;
         fs::write(&path, json).map_err(|e| format!("Failed writing settings: {e}"))?;
@@ -315,6 +320,12 @@ impl AppSettings {
         self.bitrate_mbps = self.bitrate_mbps.clamp(4, 80);
         if !matches!(self.scale_height, 0 | 720 | 1080 | 1440) {
             self.scale_height = 1080;
+        }
+        let trimmed_dir = self.output_dir.trim();
+        if trimmed_dir.is_empty() {
+            self.output_dir = Self::default_output_dir();
+        } else {
+            self.output_dir = trimmed_dir.to_string();
         }
         self.system_volume = self.system_volume.clamp(0.0, 2.0);
         self.mic_volume = self.mic_volume.clamp(0.0, 2.0);

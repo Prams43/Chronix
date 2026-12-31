@@ -183,9 +183,113 @@ pub fn open_folder(dir: &str) -> Result<(), String> {
         std::process::Command::new("explorer")
             .arg(dir)
             .spawn()
-            .map_err(|e| format!("Gagal membuka Explorer: {e}"))?;
+            .map_err(|e| format!("Failed to open Explorer: {e}"))?;
     }
     Ok(())
+}
+
+/// Opens a native Windows Explorer folder picker (`IFileOpenDialog` with `FOS_PICKFOLDERS`)
+/// on a dedicated COM STA thread so it never hits `RPC_E_CHANGED_MODE` on Tokio MTA workers.
+/// Returns `Ok(None)` when the user cancels the dialog.
+#[cfg(target_os = "windows")]
+pub fn pick_folder(initial_dir: &str, owner_hwnd: Option<isize>) -> Result<Option<String>, String> {
+    use windows::core::{HRESULT, PCWSTR};
+    use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{
+        FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName,
+        FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    };
+
+    let initial = initial_dir.trim().to_string();
+
+    std::thread::spawn(move || -> Result<Option<String>, String> {
+        struct ComStaGuard;
+        impl Drop for ComStaGuard {
+            fn drop(&mut self) {
+                unsafe { CoUninitialize() };
+            }
+        }
+
+        unsafe {
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+                .ok()
+                .map_err(|e| format!("COM STA init failed: {e}"))?;
+        }
+        let _com_guard = ComStaGuard;
+
+        unsafe {
+            let dialog: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
+                    .map_err(|e| format!("Failed to create folder picker dialog: {e}"))?;
+
+            let opts = dialog
+                .GetOptions()
+                .map_err(|e| format!("Failed to read folder picker options: {e}"))?;
+            dialog
+                .SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST)
+                .map_err(|e| format!("Failed to set folder picker options: {e}"))?;
+
+            let title_wide: Vec<u16> = "Select Chronix Clips Folder\0".encode_utf16().collect();
+            let _ = dialog.SetTitle(PCWSTR(title_wide.as_ptr()));
+
+            let ok_wide: Vec<u16> = "Select Folder\0".encode_utf16().collect();
+            let _ = dialog.SetOkButtonLabel(PCWSTR(ok_wide.as_ptr()));
+
+            if !initial.is_empty() {
+                let candidate = Path::new(&initial);
+                let start_dir = if candidate.is_dir() {
+                    Some(candidate.to_path_buf())
+                } else {
+                    candidate
+                        .parent()
+                        .filter(|p| p.is_dir())
+                        .map(|p| p.to_path_buf())
+                };
+                if let Some(dir) = start_dir {
+                    let clean = dir.to_string_lossy().replace('/', "\\");
+                    let wide: Vec<u16> = clean.encode_utf16().chain(std::iter::once(0)).collect();
+                    if let Ok(item) =
+                        SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(wide.as_ptr()), None)
+                    {
+                        let _ = dialog.SetFolder(&item);
+                    }
+                }
+            }
+
+            let hwnd = owner_hwnd.map(|raw| HWND(raw as *mut std::ffi::c_void));
+            if let Err(err) = dialog.Show(hwnd) {
+                if err.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
+                    return Ok(None);
+                }
+                return Err(format!("Folder picker failed: {err}"));
+            }
+
+            let item = dialog
+                .GetResult()
+                .map_err(|e| format!("Failed to read selected folder: {e}"))?;
+            let pwstr = item
+                .GetDisplayName(SIGDN_FILESYSPATH)
+                .map_err(|e| format!("Failed to resolve folder path: {e}"))?;
+
+            let chosen = pwstr
+                .to_string()
+                .map_err(|e| format!("Selected path contains invalid UTF-16: {e}"));
+            CoTaskMemFree(Some(pwstr.0 as *const std::ffi::c_void));
+
+            Ok(Some(chosen?))
+        }
+    })
+    .join()
+    .map_err(|_| "Folder picker thread panicked".to_string())?
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn pick_folder(_initial_dir: &str, _owner_hwnd: Option<isize>) -> Result<Option<String>, String> {
+    Err("Native folder picker is only supported on Windows".to_string())
 }
 
 /// Lossless instant trim (`-c copy`) -> finishes in < 0.5 seconds!

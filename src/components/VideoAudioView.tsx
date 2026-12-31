@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Save } from "lucide-react";
+import { FolderOpen, FolderSearch, Save } from "lucide-react";
 import {
   AppSettings,
   CaptureMethod,
@@ -16,6 +16,7 @@ interface Props {
   settings: AppSettings;
   probe: EncoderProbeResult | null;
   onSave: (updated: AppSettings) => Promise<void>;
+  onOpenFolder: (dir: string) => void;
 }
 
 function isTauriRuntime(): boolean {
@@ -31,10 +32,11 @@ const RES_OPTIONS = [
 
 const FPS_OPTIONS = [30, 60, 90];
 
-export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => {
+export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave, onOpenFolder }) => {
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [saving, setSaving] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -83,6 +85,23 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
       await onSave(draft);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleBrowseFolder = async () => {
+    if (!isTauriRuntime() || browsing) return;
+    setBrowsing(true);
+    try {
+      const picked = await invoke<string | null>("pick_clips_folder", {
+        initialDir: draft.outputDir,
+      });
+      if (picked) {
+        setDraft((prev) => ({ ...prev, outputDir: picked }));
+      }
+    } catch (err) {
+      console.error("pick_clips_folder failed:", err);
+    } finally {
+      setBrowsing(false);
     }
   };
 
@@ -400,13 +419,34 @@ export const VideoAudioView: React.FC<Props> = ({ settings, probe, onSave }) => 
               <label htmlFor="va-dir" className="mb-1 block text-xs text-muted">
                 Clips output folder
               </label>
-              <input
-                id="va-dir"
-                type="text"
-                value={draft.outputDir}
-                onChange={(e) => setDraft({ ...draft, outputDir: e.target.value })}
-                className="c-field text-xs"
-              />
+              <div className="flex items-stretch gap-1.5">
+                <input
+                  id="va-dir"
+                  type="text"
+                  value={draft.outputDir}
+                  onChange={(e) => setDraft({ ...draft, outputDir: e.target.value })}
+                  className="c-field min-w-0 flex-1 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={browsing}
+                  onClick={() => void handleBrowseFolder()}
+                  className="c-btn-sec shrink-0 px-3 text-xs"
+                  title="Browse for a custom clips folder"
+                >
+                  <FolderSearch className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Browse</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenFolder(draft.outputDir)}
+                  className="c-btn-sec shrink-0 px-2.5"
+                  title="Open clips folder in File Explorer"
+                  aria-label="Open clips folder in File Explorer"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </section>
