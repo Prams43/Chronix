@@ -41,7 +41,6 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
   const [liveInput, setLiveInput] = useState<InputOverlayState>(EMPTY_INPUT_STATE);
   const [styleTab, setStyleTab] = useState<"keyboard" | "mouse">("keyboard");
 
-  // Activate 60 Hz Rust input stream only while user is viewing this preview tab
   useEffect(() => {
     if (!isTauriRuntime()) {
       setLiveInput({
@@ -65,30 +64,30 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
     };
   }, []);
 
-  const previewVisualScale = Math.min(0.78, Math.max(0.5, settings.overlayScale * 0.66));
+  const previewVisualScale = Math.min(0.76, Math.max(0.5, settings.overlayScale * 0.65));
   const activeKbName =
     KEYBOARD_STYLES.find((k) => k.id === settings.overlayKeyboardStyle)?.name ?? "Slant Wire";
   const activeMouseName =
     MOUSE_STYLES.find((m) => m.id === settings.overlayMouseStyle)?.name ?? "Tapered Wire";
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-3.5 px-7 py-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col px-7 py-5">
+      {/* Flat Open Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <div>
           <h1 className="text-2xl text-ink">Input Overlay</h1>
           <p className="mt-0.5 text-sm text-ink-2">
-            Mix any of 10 keyboard styles with any of 10 mouse styles. Hidden on your screen, baked into recorded MP4 clips.
+            Mix 10 keyboard themes with 10 mouse models. Hidden on your screen, baked into recorded clips.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <span className="hidden items-center gap-1.5 text-xs text-muted md:inline-flex">
             <EyeOff className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>Hidden in-game</span>
           </span>
 
-          <label className="c-panel flex cursor-pointer items-center gap-3 px-4 py-2">
+          <label className="flex cursor-pointer items-center gap-3">
             <span className="text-sm font-medium text-ink">
               {settings.overlayEnabled ? "Record in clips" : "Off"}
             </span>
@@ -105,11 +104,11 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
         </div>
       </div>
 
-      {/* Main 12-Col Studio Split */}
-      <div className="grid grid-cols-12 gap-5">
-        {/* Left 7 cols: Live Preview Stage + Mix-and-Match 10 Keyboard / 10 Mouse Picker */}
-        <div className="col-span-12 flex flex-col gap-3.5 lg:col-span-7">
-          <section aria-label="Live input overlay preview" className="c-panel flex flex-col p-3.5">
+      {/* Flat 2-Column Split (zero nested boxes) */}
+      <div className="grid flex-1 grid-cols-12 gap-8 pt-4">
+        {/* Left 7 cols: Live Preview Stage + Borderless Theme/Mouse Picker */}
+        <div className="col-span-12 flex flex-col gap-4 lg:col-span-7">
+          <section aria-label="Live input overlay preview" className="flex flex-col">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-ink">
                 {activeKbName} + {activeMouseName}
@@ -120,7 +119,7 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
               </span>
             </div>
 
-            <div className="c-panel-inset flex h-40 w-full items-center justify-center overflow-hidden p-2">
+            <div className="c-stage flex h-40 w-full items-center justify-center overflow-hidden p-2">
               <div
                 style={{
                   transform: `scale(${previewVisualScale})`,
@@ -143,37 +142,35 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
             </div>
           </section>
 
-          <section aria-label="Mix and match overlay styles" className="c-panel p-3.5">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Style category">
+          <section aria-label="Mix and match overlay styles" className="flex flex-col">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-rule">
+              <div className="flex items-center gap-5" role="tablist" aria-label="Style category">
                 <button
                   type="button"
                   role="tab"
                   aria-selected={styleTab === "keyboard"}
-                  aria-pressed={styleTab === "keyboard"}
                   onClick={() => setStyleTab("keyboard")}
-                  className="c-chip"
+                  className="c-subtab"
                 >
                   <Keyboard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Keyboard style (10)</span>
+                  <span>Keyboard theme (10)</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={styleTab === "mouse"}
-                  aria-pressed={styleTab === "mouse"}
                   onClick={() => setStyleTab("mouse")}
-                  className="c-chip"
+                  className="c-subtab"
                 >
                   <Mouse className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Mouse style (10)</span>
+                  <span>Mouse model (10)</span>
                 </button>
               </div>
-              <span className="text-xs text-muted">Custom mix &amp; match</span>
+              <span className="pb-1.5 text-xs text-muted">Mix &amp; match freely</span>
             </div>
 
             {styleTab === "keyboard" ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1">
                 {KEYBOARD_STYLES.map((st) => {
                   const active = settings.overlayKeyboardStyle === st.id;
                   return (
@@ -188,11 +185,7 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
                           overlayStyle: st.id,
                         })
                       }
-                      className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors duration-100 ${
-                        active
-                          ? "border-accent-edge bg-accent-wash"
-                          : "border-rule bg-paper hover:border-rule-2 hover:bg-paper-3"
-                      }`}
+                      className="c-row-opt"
                     >
                       <span
                         className={`text-xs font-semibold ${
@@ -207,7 +200,7 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1">
                 {MOUSE_STYLES.map((st) => {
                   const active = settings.overlayMouseStyle === st.id;
                   return (
@@ -221,11 +214,7 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
                           overlayMouseStyle: st.id,
                         })
                       }
-                      className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors duration-100 ${
-                        active
-                          ? "border-accent-edge bg-accent-wash"
-                          : "border-rule bg-paper hover:border-rule-2 hover:bg-paper-3"
-                      }`}
+                      className="c-row-opt"
                     >
                       <span
                         className={`text-xs font-semibold ${
@@ -243,10 +232,10 @@ export const OverlayView: React.FC<Props> = ({ settings, onUpdateSettings }) => 
           </section>
         </div>
 
-        {/* Right 5 cols: Size, Opacity, Video Position, and Component Toggles */}
+        {/* Right 5 cols: Open Controls separated by single vertical hairline */}
         <section
           aria-label="Overlay size and layout controls"
-          className="c-panel col-span-12 flex flex-col divide-y divide-rule p-5 lg:col-span-5"
+          className="col-span-12 flex flex-col divide-y divide-rule lg:col-span-5 lg:border-l lg:border-rule lg:pl-8"
         >
           <div className="pb-4">
             <div className="mb-2 flex items-baseline justify-between text-xs">

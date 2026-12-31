@@ -23,11 +23,11 @@ export const KEYBOARD_STYLES: KeyboardStyleMeta[] = [
   { id: "chronix-crimson", name: "Chronix Crimson", summary: "Smoked glass + crimson edge" },
   { id: "minimal-ghost", name: "Minimal Ghost", summary: "Translucent low-distraction HUD" },
   { id: "arcade-contrast", name: "Arcade Contrast", summary: "High-vis esports key blocks" },
-  { id: "atk-f1", name: "ATK F1", summary: "Pearl white + dark charcoal HE" },
-  { id: "scyrox", name: "Scyrox", summary: "Matte white + electric yellow" },
-  { id: "wlmouse", name: "WLMouse", summary: "Black magnesium + gold cutout" },
-  { id: "razer", name: "Razer", summary: "Stealth black + toxic green LED" },
-  { id: "superlight", name: "Superlight", summary: "G Pro matte black + cyan LED" },
+  { id: "atk-f1", name: "Panda Ceramic", summary: "Pearl white + matte charcoal mods" },
+  { id: "scyrox", name: "Solar Chalk", summary: "Matte white + electric yellow WASD" },
+  { id: "wlmouse", name: "Obsidian Gold", summary: "Black magnesium + metallic gold" },
+  { id: "razer", name: "Venom Matrix", summary: "Stealth black + neon green LED" },
+  { id: "superlight", name: "Arctic Cyan", summary: "Matte black pro + cyan backlit" },
 ];
 
 export const MOUSE_STYLES: MouseStyleMeta[] = [
@@ -36,11 +36,11 @@ export const MOUSE_STYLES: MouseStyleMeta[] = [
   { id: "chronix-taper", name: "Chronix Taper", summary: "Smoked glass + crimson radar" },
   { id: "ghost-ergo", name: "Ghost Ergo", summary: "Translucent ergonomic outline" },
   { id: "arcade-lr", name: "Arcade L/R", summary: "High-vis tapered with L/R tags" },
-  { id: "atk-f1", name: "ATK F1", summary: "Blazing Sky white + black wheel" },
-  { id: "scyrox", name: "Scyrox", summary: "V8 white hump + swirl wheel" },
-  { id: "wlmouse", name: "WLMouse", summary: "Beast X magnesium cutout + gold" },
-  { id: "razer", name: "Razer", summary: "DeathAdder ergo + neon green" },
-  { id: "superlight", name: "Superlight", summary: "G Pro X black + cyan DPI LED" },
+  { id: "atk-f1", name: "ATK F1", summary: "Blazing Sky white + nose groove" },
+  { id: "scyrox", name: "Scyrox V8", summary: "High rear hump + swirl wheel" },
+  { id: "wlmouse", name: "WLMouse Beast X", summary: "Magnesium lattice cutout + gold" },
+  { id: "razer", name: "Razer DeathAdder", summary: "Asymmetric ergo + neon green" },
+  { id: "superlight", name: "G Pro Superlight", summary: "Smooth oval black + cyan DPI LED" },
 ];
 
 interface KeyDef {
@@ -574,7 +574,7 @@ export const InputOverlayCanvas: React.FC<Props> = ({
       );
     }
 
-    // 6: ATK Blazing Sky F1 White
+    // 6: ATK Blazing Sky F1 White (accurate nose trough + tapered waist + curved black side buttons)
     if (mouseStyle === "atk-f1") {
       return (
         <svg width="138" height="200" viewBox="0 0 138 200" fill="none" aria-label="ATK F1 mouse indicator" className="shrink-0 select-none">
@@ -585,14 +585,17 @@ export const InputOverlayCanvas: React.FC<Props> = ({
               <stop offset="100%" stopColor="var(--ov-arctic-housing)" />
             </linearGradient>
           </defs>
-          <rect x="12.5" y="62" width="7" height="26" rx="2.5" fill={m5 ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
-          <rect x="12.5" y="93" width="7" height="26" rx="2.5" fill={m4 ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
-          <path d="M 68 6 C 94 6 114 14 118 32 C 120 58 116 92 120 134 C 123 168 102 194 68 194 C 34 194 13 168 16 134 C 20 92 16 58 18 32 C 22 14 42 6 68 6 Z" fill="url(#chronixAtkGrad)" stroke="var(--ov-arctic-housing)" strokeWidth="1.3" />
-          {lmb && <path d="M 65 7 L 65 84 L 22 84 L 20 32 C 24 15 42 7 65 7 Z" fill="var(--ov-atk-active)" />}
-          {rmb && <path d="M 71 7 C 94 7 112 15 116 32 L 114 84 L 71 84 Z" fill="var(--ov-atk-active)" />}
-          <line x1="68" y1="6.5" x2="68" y2="85" stroke="var(--ov-arctic-ink)" strokeWidth="1.5" />
-          <path d="M 20.5 25 L 20 78 C 20 83.5 23.5 85.5 29 85.5 L 107 85.5 C 112.5 85.5 116 83.5 116 78 L 115.5 25" stroke="var(--ov-arctic-ink)" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-          <rect x="59.5" y="20" width="17" height="34" rx="6.5" fill={wheelActive ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
+          <rect x="14" y="61" width="6.5" height="25" rx="2.5" fill={m5 ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
+          <rect x="14" y="91" width="6.5" height="25" rx="2.5" fill={m4 ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
+          <path d="M 68 6 C 90 6 111 12 115.5 28 C 118 56 115 92 119.5 134 C 122.5 168 102 194 68 194 C 34 194 13.5 168 16.5 134 C 21 92 18 56 20.5 28 C 25 12 46 6 68 6 Z" fill="url(#chronixAtkGrad)" stroke="var(--ov-arctic-housing)" strokeWidth="1.3" />
+          <rect x="61.5" y="6.5" width="13" height="17.5" fill="var(--ov-arctic-bot)" />
+          {lmb && <path d="M 61.5 7 L 61.5 56 L 66.5 56 L 66.5 85 L 23 85 L 21 29 C 26 13 44 7 61.5 7 Z" fill="var(--ov-atk-active)" />}
+          {rmb && <path d="M 74.5 7 C 92 7 110 13 115 29 L 113 85 L 69.5 85 L 69.5 56 L 74.5 56 Z" fill="var(--ov-atk-active)" />}
+          <line x1="61.5" y1="6.5" x2="61.5" y2="22" stroke="var(--ov-arctic-ink)" strokeWidth="1.2" />
+          <line x1="74.5" y1="6.5" x2="74.5" y2="22" stroke="var(--ov-arctic-ink)" strokeWidth="1.2" />
+          <line x1="68" y1="54" x2="68" y2="85.5" stroke="var(--ov-arctic-ink)" strokeWidth="1.6" />
+          <path d="M 21 24 L 20.5 78 C 20.5 83.5 24 85.5 29.5 85.5 L 106.5 85.5 C 112 85.5 115.5 83.5 115.5 78 L 115 24" stroke="var(--ov-arctic-ink)" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          <rect x="60" y="20.5" width="16" height="33" rx="5.5" fill={wheelActive ? "var(--ov-atk-active)" : "var(--ov-3d-base)"} />
           {renderRadar(68, 140, 28, "var(--ov-arctic-ink)", "var(--ov-atk-active)", "var(--ov-arctic-ink)", "var(--color-accent-hi)", true, false)}
         </svg>
       );
@@ -642,15 +645,16 @@ export const InputOverlayCanvas: React.FC<Props> = ({
           <path d="M 60 6 L 76 6 L 82 10 L 116 26 C 122 48 116 88 120 128 C 124 166 102 194 68 194 C 34 194 12 166 16 128 C 20 88 14 48 20 26 L 54 10 Z" fill="url(#chronixWlGrad)" stroke="var(--ov-wl-gold)" strokeWidth="1.5" strokeLinejoin="round" />
           {lmb && <path d="M 62 8 L 62 92 L 19 84 L 20 26 L 54 10 Z" fill="var(--ov-wl-gold)" />}
           {rmb && <path d="M 74 8 L 82 10 L 116 26 L 117 84 L 74 92 Z" fill="var(--ov-wl-gold)" />}
-          {/* Geometric Beast X magnesium weight-reduction cutouts */}
-          <polygon points="26,64 54,58 42,86" fill="var(--ov-wl-hole)" />
-          <polygon points="48,88 59,62 61,90" fill="var(--ov-wl-hole)" />
-          <polygon points="110,64 82,58 94,86" fill="var(--ov-wl-hole)" />
-          <polygon points="88,88 77,62 75,90" fill="var(--ov-wl-hole)" />
-          <polygon points="25,102 44,106 34,130" fill="var(--ov-wl-hole)" />
-          <polygon points="111,102 92,106 102,130" fill="var(--ov-wl-hole)" />
-          <polygon points="24,146 38,142 36,168" fill="var(--ov-wl-hole)" />
-          <polygon points="112,146 98,142 100,168" fill="var(--ov-wl-hole)" />
+          {/* Geometric Beast X magnesium exoskeleton lattice cutouts */}
+          <polygon points="23,62 50,56 36,82" fill="var(--ov-wl-hole)" />
+          <polygon points="43,85 56,59 61,88" fill="var(--ov-wl-hole)" />
+          <polygon points="113,62 86,56 100,82" fill="var(--ov-wl-hole)" />
+          <polygon points="93,85 80,59 75,88" fill="var(--ov-wl-hole)" />
+          <polygon points="22,99 45,105 39,134 21,122" fill="var(--ov-wl-hole)" />
+          <polygon points="114,99 91,105 97,134 115,122" fill="var(--ov-wl-hole)" />
+          <polygon points="22,144 39,143 44,174 27,166" fill="var(--ov-wl-hole)" />
+          <polygon points="114,144 97,143 92,174 109,166" fill="var(--ov-wl-hole)" />
+          <polygon points="48,181 88,181 82,189 54,189" fill="var(--ov-wl-hole)" />
           <line x1="68" y1="10" x2="68" y2="98" stroke="var(--ov-wl-hole)" strokeWidth="1.8" />
           <path d="M 19 84 C 42 98 94 98 117 84" stroke="var(--ov-wl-hole)" strokeWidth="1.6" fill="none" />
           <rect x="59" y="22" width="18" height="36" rx="6.5" fill="var(--ov-wl-hole)" />
@@ -675,7 +679,7 @@ export const InputOverlayCanvas: React.FC<Props> = ({
           <line x1="68" y1="2" x2="68" y2="12" stroke="var(--ov-razer-top)" strokeWidth="4" />
           <rect x="12" y="66" width="7" height="25" rx="2.5" fill={m5 ? "var(--ov-razer-green)" : "var(--ov-razer-bg)"} />
           <rect x="12" y="96" width="7" height="25" rx="2.5" fill={m4 ? "var(--ov-razer-green)" : "var(--ov-razer-bg)"} />
-          <path d="M 60 10 L 76 10 C 96 10 116 14 126 26 C 124 54 115 82 118 124 C 121 166 102 194 68 194 C 34 194 15 166 18 124 C 21 82 12 54 10 26 C 20 14 40 10 60 10 Z" fill="url(#chronixRazerGrad)" stroke="var(--ov-razer-green)" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M 60 9 L 76 9 C 96 10 118 16 126 29 C 123 56 114 86 118 128 C 121 168 100 194 66 194 C 32 194 16 166 19 124 C 22 82 13 52 10 23 C 20 12 40 9 60 9 Z" fill="url(#chronixRazerGrad)" stroke="var(--ov-razer-green)" strokeWidth="1.3" strokeLinejoin="round" />
           {lmb && <path d="M 64 10 L 64 78 L 17 78 C 14 56 11 40 10.5 26 C 20 14 40 10 64 10 Z" fill="var(--ov-razer-green)" />}
           {rmb && <path d="M 72 10 C 96 10 116 14 125.5 26 C 125 40 122 56 119 78 L 72 78 Z" fill="var(--ov-razer-green)" />}
           <line x1="68" y1="10" x2="68" y2="96" stroke="var(--ov-wl-hole)" strokeWidth="1.8" />

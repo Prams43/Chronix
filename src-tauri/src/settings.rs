@@ -311,8 +311,11 @@ impl AppSettings {
 
     pub fn sanitize(&mut self) {
         self.lookback_seconds = self.lookback_seconds.clamp(15, 600);
-        self.fps = if self.fps <= 30 { 30 } else { 60 };
-        self.bitrate_mbps = self.bitrate_mbps.clamp(2, 50);
+        self.fps = self.fps.clamp(30, 90);
+        self.bitrate_mbps = self.bitrate_mbps.clamp(4, 80);
+        if !matches!(self.scale_height, 0 | 720 | 1080 | 1440) {
+            self.scale_height = 1080;
+        }
         self.system_volume = self.system_volume.clamp(0.0, 2.0);
         self.mic_volume = self.mic_volume.clamp(0.0, 2.0);
         self.auto_clip_min_kills = self.auto_clip_min_kills.clamp(1, 5);

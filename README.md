@@ -72,17 +72,19 @@ Most game clippers ship heavy Electron wrappers, telemetry, ad networks, or CPU-
 - **Hidden Recording-Only GPU Input Overlay (10 Keyboard x 10 Mouse Styles):**
   - **100% clean gameplay screen:** Nothing appears on your monitor while playing. Chronix renders anti-aliased **Direct2D + DirectWrite** vector overlays straight onto a GPU texture and composites it into the recorded NV12 frames (`D3D11 VideoProcessor` Stream 1), so it only appears inside your saved `.mp4` replays and auto-clip reels (even in Exclusive Fullscreen games, with 0 MB extra UI RAM).
   - Shows pressed FPS keys (crisp ALL CAPS), mouse clicks (`LMB`, `RMB`, `MMB`, `Mouse4`, `Mouse5`), scroll wheel direction, and a **live mouse movement direction radar** powered by native Windows Raw Input (`RIDEV_INPUTSINK`).
-  - **100 Custom Mix-and-Match Combinations:** Pick independently from **10 Keyboard Styles** (`Slant Wire`, `Tactile 3D`, `Chronix Crimson`, `Minimal Ghost`, `Arcade Contrast`, `ATK F1`, `Scyrox`, `WLMouse`, `Razer`, `Superlight`) and **10 Mouse Styles** (`Tapered Wire`, `Ergo 3D`, `Chronix Taper`, `Ghost Ergo`, `Arcade L/R`, `ATK F1`, `Scyrox`, `WLMouse`, `Razer`, `Superlight`) with custom esports silhouettes.
+  - **100 Custom Mix-and-Match Combinations:** Pick independently from **10 Keyboard Themes** (`Slant Wire`, `Tactile 3D`, `Chronix Crimson`, `Minimal Ghost`, `Arcade Contrast`, `Panda Ceramic`, `Solar Chalk`, `Obsidian Gold`, `Venom Matrix`, `Arctic Cyan`) and **10 Mouse Models** (`Tapered Wire`, `Ergo 3D`, `Chronix Taper`, `Ghost Ergo`, `Arcade L/R`, `ATK F1`, `Scyrox V8`, `WLMouse Beast X`, `Razer DeathAdder`, `G Pro Superlight`).
   - Customize **size (`50%` to `160%`)**, **opacity (`35%` to `100%`)**, **video corner position**, full FPS vs compact WASD keys, and keyboard/mouse/radar toggles with an interactive real-time preview.
 - **RAM Ring Buffer (15 s to 10 min lookback):** Continuously buffers encoded H.264/HEVC video and AAC audio in RAM with **zero disk writes** until you save.
 - **Universal Custom Keybind Recorder &amp; Conflict-Free Hotkey Engine:**
   - Record any custom keyboard shortcut (`Ctrl/Alt/Shift/Win` + `A-Z`, `0-9`, `F1-F24`, `Numpad`, punctuation, navigation) or side mouse buttons (`Mouse4`, `Mouse5`, `MiddleMouse`).
   - Passive native Win32 key polling eliminates `already registered` conflicts and works reliably inside Administrator fullscreen games like **Point Blank** and **VALORANT**.
 - **Single-Instance Guard &amp; Native WASAPI Save Chime:** Re-launching `Chronix.exe` wakes the existing tray window instead of duplicating processes, and every saved replay plays a crisp native WASAPI two-tone chime even when Windows System Sounds is muted.
-- **100% Native Windows Capture Pipeline:**
-  - **DXGI Desktop Duplication + D3D11 VideoProcessor** for zero-copy GPU BGRA-to-NV12 conversion.
+- **100% Native Windows Capture Pipeline (Up to 2K 1440p @ 90 fps + True BT.709 Colors):**
+  - **DXGI Zero-Copy + Windows Graphics Capture (WGC Game Window & Monitor):** Switch freely between ultra-fast DXGI display capture and Microsoft WGC direct game window capture (immune to AMD iGPU + NVIDIA RTX hybrid/Optimus desktop-behind-game bugs).
+  - **Independent Quality Controls:** Mix any resolution (`720p`, `1080p`, `2K 1440p`, `Native`), frame rate (`30`, `60`, `90 fps`), and custom bitrate (`4` to `80 Mbps`) freely.
+  - **Accurate BT.709 Color Conversion:** Explicitly locks sRGB Full-Range to BT.709 Studio NV12 and disables GPU auto-contrast filters so NVIDIA RTX & AMD recordings match your live screen brightness 1:1.
   - **Stretched Resolution Support:** Automatically scales 4:3 / 5:4 stretched gameplay (e.g., `1440x1080`, `1280x960`) to full 16:9 with zero black bars.
-  - **Windows Media Foundation Hardware Encoder** (Intel QuickSync, NVIDIA NVENC, AMD AMF).
+  - **Windows Media Foundation Hardware Encoder** (Intel QuickSync, NVIDIA NVENC, AMD AMF, H.264 Level 5.2 / HEVC).
   - **Native Windows WASAPI Audio** for game/desktop audio + microphone with automatic device recovery and drift-free A/V sync.
 - **VALORANT Auto-Clip (Vanguard-Safe):**
   - Passively detects kills from GPU-cropped top-right killfeed pixels (zero DLL injection, zero process memory reading).

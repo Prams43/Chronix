@@ -1,17 +1,17 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Chronix Studio · dealt: custom · posture: Restrained · redesign: full · scope: app · v2.0.0 */
-/* critique: Simplified Chronix to calm matte charcoal surfaces inspired by Medal and Insights Capture clarity while preserving Chronix's top-bar architecture, signature crimson accent, crisp Plus Jakarta Sans readability, and zero visual noise. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Chronix Flat Studio · dealt: custom · posture: Restrained · redesign: full · scope: app · v2.0.0 */
+/* critique: Eliminated nested card boxes across all 6 screens in favor of an open matte canvas separated by crisp 1px structural hairlines, generous whitespace, independent 2K 90fps custom capture controls, and zero visual clutter. */
 @import "tailwindcss";
 
 :root {
-  --color-paper: #101114;
-  --color-paper-2: #16181d;
-  --color-paper-3: #1d2027;
-  --color-paper-hover: #232730;
+  --color-paper: #0d0e11;
+  --color-paper-2: #13151a;
+  --color-paper-3: #1b1e25;
+  --color-paper-hover: #222630;
   --color-ink: #f3f4f6;
   --color-ink-2: #b8bec9;
   --color-muted: #848c99;
-  --color-rule: #252831;
-  --color-rule-2: #343946;
+  --color-rule: #1e212a;
+  --color-rule-2: #2e3340;
   --color-crimson: #dc2626;
   --color-crimson-hi: #ef4444;
   --color-accent: #f87171;
@@ -215,16 +215,73 @@
   background-color: var(--color-crimson);
 }
 
-/* Clean Matte Studio Panels (Medal / Insights clarity, Chronix tone) */
+/* Flat Subtle Stage (only for live media/preview canvas, zero outer box borders) */
+.c-stage {
+  background-color: var(--color-paper-2);
+  border-radius: var(--radius-card);
+}
+
+/* Flat Selectable Row (replaces nested card grids) */
+.c-row-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+
+.c-row-opt:hover {
+  background-color: var(--color-paper-2);
+}
+
+.c-row-opt[aria-pressed="true"] {
+  background-color: var(--color-accent-wash);
+  border-left-color: var(--color-crimson);
+}
+
+/* Subtle Inline Tab Switcher (zero bordered box) */
+.c-subtab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.15rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+
+.c-subtab:hover {
+  color: var(--color-ink);
+}
+
+.c-subtab[aria-selected="true"] {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-crimson);
+}
+
+/* Clean Matte Studio Panels (legacy alias kept quiet and borderless) */
 .c-panel {
   background-color: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-card);
 }
 
 .c-panel-inset {
   background-color: var(--color-paper);
-  border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-sm);
 }
 

@@ -245,9 +245,33 @@ impl ReplayRecorder {
 
         let (out_w, out_h) = match settings.scale_height {
             720 => (1280u32, 720u32),
+            1080 => (1920u32, 1080u32),
+            1440 => (2560u32, 1440u32),
+            0 => {
+                // Native monitor resolution capped at 2K (2560x1440), even-aligned
+                let displays = crate::native_capture::list_displays();
+                let chosen = displays
+                    .iter()
+                    .find(|d| {
+                        !settings.capture_display.eq_ignore_ascii_case("auto")
+                            && d.id.eq_ignore_ascii_case(&settings.capture_display)
+                    })
+                    .or_else(|| displays.first());
+                if let Some(d) = chosen {
+                    let h = d.height.clamp(720, 1440) & !1;
+                    let w = if settings.stretch_to_16_9 {
+                        (((h as f64 * 16.0 / 9.0).round() as u32) & !1).min(2560)
+                    } else {
+                        ((d.width * h / d.height.max(1)) & !1).clamp(1280, 2560)
+                    };
+                    (w, h)
+                } else {
+                    (1920u32, 1080u32)
+                }
+            }
             _ => (1920u32, 1080u32),
         };
-        let fps = settings.fps.clamp(30, 60);
+        let fps = settings.fps.clamp(30, 90);
 
         *self.last_error.lock() = None;
         self.buffer
@@ -310,6 +334,8 @@ impl ReplayRecorder {
                     return;
                 }
             };
+
+            capture.target_fps = fps;
 
             let mut wgc_opt = if use_wgc {
                 match WgcCapture::new(&capture.device) {
@@ -389,12 +415,13 @@ impl ReplayRecorder {
                 if !use_wgc && capture.needs_full_recreate {
                     overlay_renderer = None;
                     thread::sleep(Duration::from_millis(250));
-                    if let Ok(new_cap) = NativeGpuCapture::new(
+                    if let Ok(mut new_cap) = NativeGpuCapture::new(
                         out_w,
                         out_h,
                         settings_v.stretch_to_16_9,
                         &settings_v.capture_display,
                     ) {
+                        new_cap.target_fps = fps;
                         if let Ok(new_enc) = NativeVideoEncoder::new(
                             &new_cap.device,
                             out_w,
@@ -491,8 +518,9 @@ impl ReplayRecorder {
                         ),
                     }
                 } else {
+                    let dxgi_timeout_ms = if fps >= 90 { 4 } else { 8 };
                     match capture.capture_nv12_texture(
-                        8,
+                        dxgi_timeout_ms,
                         should_sample_roi,
                         overlay_ref.as_ref(),
                     ) {

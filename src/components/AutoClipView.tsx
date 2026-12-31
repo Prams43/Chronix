@@ -27,9 +27,9 @@ export const AutoClipView: React.FC<Props> = ({
   const enabled = settings.autoClipValorantKills;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-5 px-7 py-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col px-7 py-5">
+      {/* Flat Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <div>
           <h1 className="text-2xl text-ink">VALORANT Auto-Clip</h1>
           <p className="mt-0.5 text-sm text-ink-2">
@@ -38,15 +38,13 @@ export const AutoClipView: React.FC<Props> = ({
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+          <span className="hidden items-center gap-1.5 text-xs text-muted md:inline-flex">
             <ShieldCheck className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
             <span>Vanguard-safe pixel scan</span>
           </span>
 
-          <label className="c-panel flex cursor-pointer items-center gap-3 px-4 py-2">
-            <span className="text-sm font-medium text-ink">
-              {enabled ? "Active" : "Off"}
-            </span>
+          <label className="flex cursor-pointer items-center gap-3">
+            <span className="text-sm font-medium text-ink">{enabled ? "Active" : "Off"}</span>
             <input
               type="checkbox"
               checked={enabled}
@@ -63,12 +61,12 @@ export const AutoClipView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Main 12-Col Split */}
-      <div className="grid grid-cols-12 gap-5">
+      {/* Open 2-Column Split (single vertical divider, zero boxes) */}
+      <div className="grid flex-1 grid-cols-12 gap-8 pt-5">
         {/* Left 5 cols: Match Reel Status + Output Mode */}
-        <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
-          <section aria-label="Current match status" className="c-panel p-5">
-            <span className="text-xs font-medium text-muted">Current match reel</span>
+        <div className="col-span-12 flex flex-col divide-y divide-rule lg:col-span-5 lg:border-r lg:border-rule lg:pr-8">
+          <section aria-label="Current match status" className="pb-5">
+            <h2 className="text-xs font-semibold text-muted">Current match reel</h2>
 
             {settings.autoClipCombineReel ? (
               <div className="mt-3">
@@ -82,7 +80,7 @@ export const AutoClipView: React.FC<Props> = ({
                   </span>
                 </div>
 
-                <p className="mt-3 text-xs text-muted">
+                <p className="mt-2.5 text-xs text-muted">
                   All kills are stitched into one highlight MP4 automatically when the match ends.
                 </p>
 
@@ -99,7 +97,7 @@ export const AutoClipView: React.FC<Props> = ({
                 )}
               </div>
             ) : (
-              <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-rule pt-4">
+              <dl className="mt-4 grid grid-cols-2 gap-4">
                 <div>
                   <dt className="text-xs text-muted">Kills detected</dt>
                   <dd className="c-num mt-1 text-3xl font-bold text-ink">
@@ -116,14 +114,14 @@ export const AutoClipView: React.FC<Props> = ({
             )}
           </section>
 
-          <section aria-label="Output mode" className="c-panel p-5">
-            <h2 className="text-sm font-semibold text-ink">Output mode</h2>
+          <section aria-label="Output mode" className="pt-5">
+            <h2 className="text-xs font-semibold text-ink">Output mode</h2>
             <div
               role="radiogroup"
               aria-label="Auto-Clip output mode"
-              className="mt-3 flex flex-col gap-2.5"
+              className="mt-3 flex flex-col divide-y divide-rule"
             >
-              <label className="c-panel-inset flex cursor-pointer items-start justify-between gap-3 p-3.5">
+              <label className="flex cursor-pointer items-start justify-between gap-4 py-3">
                 <div>
                   <span className="block text-sm font-medium text-ink">
                     Single combined match reel
@@ -144,7 +142,7 @@ export const AutoClipView: React.FC<Props> = ({
                 />
               </label>
 
-              <label className="c-panel-inset flex cursor-pointer items-start justify-between gap-3 p-3.5">
+              <label className="flex cursor-pointer items-start justify-between gap-4 py-3">
                 <div>
                   <span className="block text-sm font-medium text-ink">
                     Separate file per engagement
@@ -168,13 +166,13 @@ export const AutoClipView: React.FC<Props> = ({
           </section>
         </div>
 
-        {/* Right 7 cols: Rules & Timing */}
+        {/* Right 7 cols: Detection Rules & Timing */}
         <section
           aria-label="Detection rules and timing"
-          className="c-panel col-span-12 flex flex-col divide-y divide-rule p-5 lg:col-span-7"
+          className="col-span-12 flex flex-col divide-y divide-rule lg:col-span-7"
         >
           <div className="pb-5">
-            <h2 className="text-sm font-semibold text-ink">Minimum kill threshold</h2>
+            <h2 className="text-xs font-semibold text-ink">Minimum kill threshold</h2>
             <p className="mt-0.5 text-xs text-muted">
               Choose how many kills in one engagement trigger a clip.
             </p>
@@ -202,9 +200,7 @@ export const AutoClipView: React.FC<Props> = ({
                 <label htmlFor="ac-pre" className="text-sm font-medium text-ink">
                   Before kill
                 </label>
-                <p className="text-xs text-muted">
-                  Lead-in seconds kept before the kill lands.
-                </p>
+                <p className="text-xs text-muted">Lead-in seconds kept before the kill lands.</p>
               </div>
               <span className="c-num text-sm font-semibold text-accent">
                 {settings.autoClipPreSeconds} s
@@ -292,10 +288,7 @@ export const AutoClipView: React.FC<Props> = ({
               disabled={!enabled}
               checked={settings.autoClipAlwaysDetect}
               onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  autoClipAlwaysDetect: e.target.checked,
-                })
+                onUpdateSettings({ ...settings, autoClipAlwaysDetect: e.target.checked })
               }
               className="c-switch"
             />

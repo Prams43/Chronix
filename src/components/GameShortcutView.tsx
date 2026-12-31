@@ -209,9 +209,9 @@ export const GameShortcutView: React.FC<Props> = ({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-5 px-7 py-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col px-7 py-5">
+      {/* Flat Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <div>
           <h1 className="text-2xl text-ink">Games &amp; Hotkeys</h1>
           <p className="mt-0.5 text-sm text-ink-2">
@@ -221,19 +221,19 @@ export const GameShortcutView: React.FC<Props> = ({
         <span className="text-xs text-muted">Auto-saves on change</span>
       </div>
 
-      {/* Main 12-Col Split */}
-      <div className="grid grid-cols-12 gap-5">
-        {/* Left 5 cols: Keybind Recorder + Gaming Tray */}
-        <div className="col-span-12 flex flex-col gap-5 lg:col-span-5">
-          <section aria-label="Custom save replay keybind" className="c-panel p-5">
+      {/* Open 2-Column Flat Layout */}
+      <div className="grid flex-1 grid-cols-12 gap-8 pt-5">
+        {/* Left 5 cols: Keybind Recorder + Gaming Mode */}
+        <div className="col-span-12 flex flex-col divide-y divide-rule lg:col-span-5 lg:border-r lg:border-rule lg:pr-8">
+          <section aria-label="Custom save replay keybind" className="pb-5">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="text-xs font-medium text-muted">Save clip hotkey</span>
+              <h2 className="text-xs font-semibold text-muted">Save clip hotkey</h2>
               <span className={`text-xs font-medium ${recordingKey ? "text-accent" : "text-muted"}`}>
                 {recordingKey ? "Listening..." : "Active"}
               </span>
             </div>
 
-            <div className="c-panel-inset my-4 p-4">
+            <div className="c-stage my-3.5 p-4">
               <p className="c-num text-3xl font-bold text-ink">
                 {recordingKey ? livePreview || "Press any key" : settings.saveHotkey}
               </p>
@@ -280,7 +280,7 @@ export const GameShortcutView: React.FC<Props> = ({
               )}
             </div>
 
-            <div className="mt-4 border-t border-rule pt-4">
+            <div className="mt-4">
               <p className="mb-2 text-xs text-muted">Quick presets</p>
               <div className="flex flex-wrap gap-1.5">
                 {HOTKEY_PRESETS.map((hk) => (
@@ -302,7 +302,7 @@ export const GameShortcutView: React.FC<Props> = ({
             </div>
           </section>
 
-          <section aria-label="Gaming Mode in System Tray" className="c-panel flex flex-col gap-3.5 p-5">
+          <section aria-label="Gaming Mode in System Tray" className="flex flex-col gap-3.5 pt-5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-ink">Gaming Mode (System Tray)</h2>
@@ -320,7 +320,7 @@ export const GameShortcutView: React.FC<Props> = ({
               </button>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-rule pt-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-4 pt-1">
               <div>
                 <span className="block text-sm font-medium text-ink">
                   Minimize to System Tray on close
@@ -347,9 +347,9 @@ export const GameShortcutView: React.FC<Props> = ({
         {/* Right 7 cols: Watched Games */}
         <section
           aria-label="Auto-start watched games"
-          className="c-panel col-span-12 flex flex-col p-5 lg:col-span-7"
+          className="col-span-12 flex flex-col lg:col-span-7"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-3.5">
             <div>
               <h2 className="text-sm font-semibold text-ink">Auto-start recording on game launch</h2>
               <p className="mt-0.5 text-xs text-muted">
@@ -380,7 +380,7 @@ export const GameShortcutView: React.FC<Props> = ({
               settings.watchedGames.map((game, idx) => (
                 <div
                   key={`${game.processName}-${idx}`}
-                  className="flex items-center justify-between gap-4 py-3"
+                  className="flex items-center justify-between gap-4 py-2.5"
                 >
                   <label className="flex min-w-0 cursor-pointer items-center gap-3.5">
                     <input

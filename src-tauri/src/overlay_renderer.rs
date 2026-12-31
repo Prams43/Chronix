@@ -1480,8 +1480,8 @@ impl D2dOverlayRenderer {
         }
     }
 
-    /// Brand 6: ATK Blazing Sky F1 White (Photo 1: Pearl white symmetrical shell, crisp rectangular
-    /// split button plates, recessed matte-black ribbed wheel, black flush left side buttons).
+    /// Brand 6: ATK Blazing Sky F1 White (Photo 1: Narrowed front nose channel, clean U-cut button plates,
+    /// subtle rear flare, matte black ribbed wheel in top groove, sleek black flush side buttons).
     unsafe fn draw_atk_f1_mouse(
         &self,
         ox: f32,
@@ -1499,55 +1499,68 @@ impl D2dOverlayRenderer {
         let p = |x: f32, y: f32| pt(ox + x * s, oy + y * s);
         let active_col = rgba(232, 46, 68, 0.96 * op);
 
-        // ATK F1 White clean tapered-waist symmetrical body
+        // ATK F1 White: slightly narrower rounded front, tight waist, subtly wider lower rear hump
         let body_geo = self.build_path(|sink| {
             sink.BeginFigure(p(68.0, 6.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 6.0), point2: p(114.0, 14.0), point3: p(118.0, 32.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(120.0, 58.0), point2: p(116.0, 92.0), point3: p(120.0, 134.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(123.0, 168.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(13.0, 168.0), point3: p(16.0, 134.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 92.0), point2: p(16.0, 58.0), point3: p(18.0, 32.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(22.0, 14.0), point2: p(42.0, 6.0), point3: p(68.0, 6.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(90.0, 6.0), point2: p(111.0, 12.0), point3: p(115.5, 28.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(118.0, 56.0), point2: p(115.0, 92.0), point3: p(119.5, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(122.5, 168.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(13.5, 168.0), point3: p(16.5, 134.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(21.0, 92.0), point2: p(18.0, 56.0), point3: p(20.5, 28.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(25.0, 12.0), point2: p(46.0, 6.0), point3: p(68.0, 6.0) });
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         });
 
-        // Glossy black flush side buttons on left flank (exact Photo 1!)
+        // Curved sleek black side buttons following left contour (exact Photo 1!)
         for (idx, pressed) in [(0usize, m5), (1usize, m4)] {
-            let y0 = if idx == 0 { 62.0 } else { 93.0 };
+            let y0 = if idx == 0 { 61.0 } else { 91.0 };
             let rr = D2D1_ROUNDED_RECT {
-                rect: D2D_RECT_F { left: ox + 12.5 * s, top: oy + y0 * s, right: ox + 19.5 * s, bottom: oy + (y0 + 26.0) * s },
+                rect: D2D_RECT_F { left: ox + 14.0 * s, top: oy + y0 * s, right: ox + 20.5 * s, bottom: oy + (y0 + 25.0) * s },
                 radiusX: 2.5 * s,
                 radiusY: 2.5 * s,
             };
-            if let Some(b) = self.solid(if pressed { active_col } else { rgba(18, 20, 24, 0.98 * op) }) {
+            if let Some(b) = self.solid(if pressed { active_col } else { rgba(16, 18, 22, 0.99 * op) }) {
                 self.ctx.FillRoundedRectangle(&rr, &b);
             }
         }
 
-        // Studio pearl-white shading
+        // Clean matte pearl-white studio gradient
         if let Some(ref geo) = body_geo {
             if let Some(g) = self.linear_grad(
-                p(14.0, 75.0),
-                p(122.0, 135.0),
+                p(16.0, 60.0),
+                p(120.0, 150.0),
                 &[
-                    (0.0, rgba(232, 235, 240, 0.99 * op)),
-                    (0.32, rgba(252, 253, 255, 0.99 * op)),
-                    (0.72, rgba(236, 239, 244, 0.99 * op)),
-                    (1.0, rgba(196, 201, 210, 0.99 * op)),
+                    (0.0, rgba(242, 244, 248, 0.99 * op)),
+                    (0.35, rgba(254, 254, 255, 0.99 * op)),
+                    (0.75, rgba(232, 235, 241, 0.99 * op)),
+                    (1.0, rgba(196, 200, 210, 0.99 * op)),
                 ],
             ) {
                 self.ctx.FillGeometry(geo, &g, None);
             }
         }
 
+        // Subtle dark center trough above scroll wheel (exact Photo 1 nose channel!)
+        let trough = D2D_RECT_F {
+            left: ox + 61.5 * s,
+            top: oy + 6.5 * s,
+            right: ox + 74.5 * s,
+            bottom: oy + 24.0 * s,
+        };
+        if let Some(tb) = self.solid(rgba(202, 206, 214, 0.95 * op)) {
+            self.ctx.FillRectangle(&trough, &tb);
+        }
+
         // Active LMB / RMB plates
         if lmb {
             if let Some(lg) = self.build_path(|sink| {
-                sink.BeginFigure(p(65.0, 7.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddLine(p(65.0, 84.0));
-                sink.AddLine(p(22.0, 84.0));
-                sink.AddLine(p(20.0, 32.0));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(24.0, 15.0), point2: p(42.0, 7.0), point3: p(65.0, 7.0) });
+                sink.BeginFigure(p(61.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(61.5, 56.0));
+                sink.AddLine(p(66.5, 56.0));
+                sink.AddLine(p(66.5, 85.0));
+                sink.AddLine(p(23.0, 85.0));
+                sink.AddLine(p(21.0, 29.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(26.0, 13.0), point2: p(44.0, 7.0), point3: p(61.5, 7.0) });
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
                 if let Some(b) = self.solid(active_col) {
@@ -1557,10 +1570,12 @@ impl D2dOverlayRenderer {
         }
         if rmb {
             if let Some(rg) = self.build_path(|sink| {
-                sink.BeginFigure(p(71.0, 7.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(94.0, 7.0), point2: p(112.0, 15.0), point3: p(116.0, 32.0) });
-                sink.AddLine(p(114.0, 84.0));
-                sink.AddLine(p(71.0, 84.0));
+                sink.BeginFigure(p(74.5, 7.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(92.0, 7.0), point2: p(110.0, 13.0), point3: p(115.0, 29.0) });
+                sink.AddLine(p(113.0, 85.0));
+                sink.AddLine(p(69.5, 85.0));
+                sink.AddLine(p(69.5, 56.0));
+                sink.AddLine(p(74.5, 56.0));
                 sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             }) {
                 if let Some(b) = self.solid(active_col) {
@@ -1569,43 +1584,44 @@ impl D2dOverlayRenderer {
             }
         }
 
-        // Iconic ATK F1 crisp black button-plate framing seams (U-shaped seam + vertical center split)
-        if let Some(seam) = self.solid(rgba(22, 24, 30, 0.92 * op)) {
-            self.ctx.DrawLine(p(68.0, 6.5), p(68.0, 85.0), &seam, 1.5 * s, None);
+        // Crisp ATK F1 dark button-deck U-frame + nose channel + center vertical split
+        if let Some(seam) = self.solid(rgba(20, 22, 28, 0.94 * op)) {
+            self.ctx.DrawLine(p(61.5, 6.5), p(61.5, 22.0), &seam, 1.2 * s, None);
+            self.ctx.DrawLine(p(74.5, 6.5), p(74.5, 22.0), &seam, 1.2 * s, None);
+            self.ctx.DrawLine(p(68.0, 54.0), p(68.0, 85.5), &seam, 1.6 * s, None);
             if let Some(deck) = self.build_path(|sink| {
-                sink.BeginFigure(p(20.5, 25.0), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddLine(p(20.0, 78.0));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 83.5), point2: p(23.5, 85.5), point3: p(29.0, 85.5) });
-                sink.AddLine(p(107.0, 85.5));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(112.5, 85.5), point2: p(116.0, 83.5), point3: p(116.0, 78.0) });
-                sink.AddLine(p(115.5, 25.0));
+                sink.BeginFigure(p(21.0, 24.0), D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLine(p(20.5, 78.0));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.5, 83.5), point2: p(24.0, 85.5), point3: p(29.5, 85.5) });
+                sink.AddLine(p(106.5, 85.5));
+                sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(112.0, 85.5), point2: p(115.5, 83.5), point3: p(115.5, 78.0) });
+                sink.AddLine(p(115.0, 24.0));
                 sink.EndFigure(windows::Win32::Graphics::Direct2D::Common::D2D1_FIGURE_END_OPEN);
             }) {
                 self.ctx.DrawGeometry(&deck, &seam, 1.4 * s, Some(&self.stroke_round));
             }
         }
 
-        // Outer subtle edge rim
         if let Some(ref geo) = body_geo {
             if let Some(rim) = self.solid(rgba(150, 156, 168, 0.9 * op)) {
                 self.ctx.DrawGeometry(geo, &rim, 1.3 * s, Some(&self.stroke_round));
             }
         }
 
-        // Matte black ribbed scroll wheel sitting in clean top slot
+        // Solid matte black ribbed scroll wheel sitting in top slot
         let wheel_active = mmb || state.scroll != 0;
         let slot_rr = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F { left: ox + 59.5 * s, top: oy + 20.0 * s, right: ox + 76.5 * s, bottom: oy + 54.0 * s },
-            radiusX: 6.5 * s,
-            radiusY: 6.5 * s,
+            rect: D2D_RECT_F { left: ox + 60.0 * s, top: oy + 20.5 * s, right: ox + 76.0 * s, bottom: oy + 53.5 * s },
+            radiusX: 5.5 * s,
+            radiusY: 5.5 * s,
         };
-        if let Some(b) = self.solid(if wheel_active { active_col } else { rgba(14, 15, 19, 0.99 * op) }) {
+        if let Some(b) = self.solid(if wheel_active { active_col } else { rgba(12, 13, 17, 0.99 * op) }) {
             self.ctx.FillRoundedRectangle(&slot_rr, &b);
         }
-        if let Some(rib) = self.solid(rgba(68, 72, 82, 0.75 * op)) {
+        if let Some(rib) = self.solid(rgba(68, 72, 82, 0.72 * op)) {
             for r in 0..5 {
-                let ry = oy + (26.0 + r as f32 * 5.4) * s;
-                self.ctx.DrawLine(pt(ox + 62.0 * s, ry), pt(ox + 74.0 * s, ry), &rib, 1.1 * s, None);
+                let ry = oy + (25.5 + r as f32 * 5.4) * s;
+                self.ctx.DrawLine(pt(ox + 62.5 * s, ry), pt(ox + 73.5 * s, ry), &rib, 1.1 * s, None);
             }
         }
 
@@ -1868,19 +1884,20 @@ impl D2dOverlayRenderer {
             }
         }
 
-        // Signature WLMouse Beast X geometric weight-reduction cutouts (symmetrical triangles + ribs!)
+        // Signature WLMouse Beast X geometric skeletal magnesium cutouts (exact Photo 3 lattice!)
         let cutouts: &[&[(f32, f32)]] = &[
-            // Upper deck left/right triangular cutouts
-            &[(26.0, 64.0), (54.0, 58.0), (42.0, 86.0)],
-            &[(48.0, 88.0), (59.0, 62.0), (61.0, 90.0)],
-            &[(110.0, 64.0), (82.0, 58.0), (94.0, 86.0)],
-            &[(88.0, 88.0), (77.0, 62.0), (75.0, 90.0)],
-            // Mid-body chevron cutouts flanking center spine
-            &[(25.0, 102.0), (44.0, 106.0), (34.0, 130.0)],
-            &[(111.0, 102.0), (92.0, 106.0), (102.0, 130.0)],
-            // Lower palm wing cutouts
-            &[(24.0, 146.0), (38.0, 142.0), (36.0, 168.0)],
-            &[(112.0, 146.0), (98.0, 142.0), (100.0, 168.0)],
+            // Upper deck left/right open triangular & trapezoid cutouts
+            &[(23.0, 62.0), (50.0, 56.0), (36.0, 82.0)],
+            &[(43.0, 85.0), (56.0, 59.0), (61.0, 88.0)],
+            &[(113.0, 62.0), (86.0, 56.0), (100.0, 82.0)],
+            &[(93.0, 85.0), (80.0, 59.0), (75.0, 88.0)],
+            // Mid-body large magnesium exoskeleton ribs flanking center spine
+            &[(22.0, 99.0), (45.0, 105.0), (39.0, 134.0), (21.0, 122.0)],
+            &[(114.0, 99.0), (91.0, 105.0), (97.0, 134.0), (115.0, 122.0)],
+            // Lower palm wing polygonal cutouts + bottom vent slot
+            &[(22.0, 144.0), (39.0, 143.0), (44.0, 174.0), (27.0, 166.0)],
+            &[(114.0, 144.0), (97.0, 143.0), (92.0, 174.0), (109.0, 166.0)],
+            &[(48.0, 181.0), (88.0, 181.0), (82.0, 189.0), (54.0, 189.0)],
         ];
         if let Some(hb) = self.solid(hole_col) {
             for poly in cutouts {
@@ -1991,21 +2008,21 @@ impl D2dOverlayRenderer {
             self.ctx.DrawLine(p(68.0, 2.0), p(68.0, 12.0), &cb, 4.0 * s, None);
         }
 
-        // Iconic Razer DeathAdder flared front shoulder wings + sculpted ergonomic waist
+        // Iconic asymmetric right-handed Razer DeathAdder flared wings + ergonomic right slope (Photo 4!)
         let body_geo = self.build_path(|sink| {
-            sink.BeginFigure(p(60.0, 10.0), D2D1_FIGURE_BEGIN_FILLED);
-            sink.AddLine(p(76.0, 10.0));
-            // Flared right wing curving wide at the front
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(96.0, 10.0), point2: p(116.0, 14.0), point3: p(126.0, 26.0) });
-            // Deep DeathAdder ergonomic waist pinch inward
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(124.0, 54.0), point2: p(115.0, 82.0), point3: p(118.0, 124.0) });
+            sink.BeginFigure(p(60.0, 9.0), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(p(76.0, 9.0));
+            // Right wing slopes slightly lower and flares outward
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(96.0, 10.0), point2: p(118.0, 16.0), point3: p(126.0, 29.0) });
+            // Deep right ergonomic waist curve
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(123.0, 56.0), point2: p(114.0, 86.0), point3: p(118.0, 128.0) });
             // Full rounded lower right palm
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(121.0, 166.0), point2: p(102.0, 194.0), point3: p(68.0, 194.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(121.0, 168.0), point2: p(100.0, 194.0), point3: p(66.0, 194.0) });
             // Rounded lower left palm
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(34.0, 194.0), point2: p(15.0, 166.0), point3: p(18.0, 124.0) });
-            // Left thumb groove up to flared left front wing
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(21.0, 82.0), point2: p(12.0, 54.0), point3: p(10.0, 26.0) });
-            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 14.0), point2: p(40.0, 10.0), point3: p(60.0, 10.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(32.0, 194.0), point2: p(16.0, 166.0), point3: p(19.0, 124.0) });
+            // Iconic left thumb scoop curving up into higher flared left LMB corner
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(22.0, 82.0), point2: p(13.0, 52.0), point3: p(10.0, 23.0) });
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT { point1: p(20.0, 12.0), point2: p(40.0, 9.0), point3: p(60.0, 9.0) });
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         });
 

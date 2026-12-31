@@ -8,20 +8,21 @@ use windows::Win32::Graphics::Direct3D::{
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread, ID3D11Resource,
-    ID3D11Texture2D, ID3D11VideoContext, ID3D11VideoDevice, ID3D11VideoProcessor,
-    ID3D11VideoProcessorEnumerator, ID3D11VideoProcessorInputView,
+    ID3D11Texture2D, ID3D11VideoContext, ID3D11VideoContext1, ID3D11VideoDevice,
+    ID3D11VideoProcessor, ID3D11VideoProcessorEnumerator, ID3D11VideoProcessorInputView,
     ID3D11VideoProcessorOutputView, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
     D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
     D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE,
     D3D11_SDK_VERSION, D3D11_TEX2D_VPIV, D3D11_TEX2D_VPOV, D3D11_TEXTURE2D_DESC,
     D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
-    D3D11_VIDEO_PROCESSOR_CONTENT_DESC, D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC,
-    D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0, D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC,
-    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0, D3D11_VIDEO_PROCESSOR_STREAM,
-    D3D11_VIDEO_USAGE_PLAYBACK_NORMAL, D3D11_VPIV_DIMENSION_TEXTURE2D,
-    D3D11_VPOV_DIMENSION_TEXTURE2D,
+    D3D11_VIDEO_PROCESSOR_COLOR_SPACE, D3D11_VIDEO_PROCESSOR_CONTENT_DESC,
+    D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_0,
+    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC, D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_0,
+    D3D11_VIDEO_PROCESSOR_STREAM, D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
+    D3D11_VPIV_DIMENSION_TEXTURE2D, D3D11_VPOV_DIMENSION_TEXTURE2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
     DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::{
@@ -172,6 +173,7 @@ pub struct NativeGpuCapture {
     roi_dims: (u32, u32),
     pub out_width: u32,
     pub out_height: u32,
+    pub target_fps: u32,
     pub stretch_to_16_9: bool,
     pub capture_display: String,
     pub active_display_name: String,
@@ -397,6 +399,7 @@ impl NativeGpuCapture {
                 roi_dims: (0, 0),
                 out_width,
                 out_height,
+                target_fps: 60,
                 stretch_to_16_9,
                 capture_display: capture_display.to_string(),
                 active_display_name,
@@ -534,16 +537,17 @@ impl NativeGpuCapture {
         }
 
         unsafe {
+            let fps_num = self.target_fps.clamp(30, 90);
             let content_desc = D3D11_VIDEO_PROCESSOR_CONTENT_DESC {
                 InputFrameFormat: D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
                 InputFrameRate: DXGI_RATIONAL {
-                    Numerator: 60,
+                    Numerator: fps_num,
                     Denominator: 1,
                 },
                 InputWidth: src_w,
                 InputHeight: src_h,
                 OutputFrameRate: DXGI_RATIONAL {
-                    Numerator: 60,
+                    Numerator: fps_num,
                     Denominator: 1,
                 },
                 OutputWidth: self.out_width,
@@ -637,6 +641,38 @@ impl NativeGpuCapture {
                 .VideoProcessorSetStreamDestRect(&vp, 0, true, Some(&dst_rect));
             self.video_context
                 .VideoProcessorSetOutputTargetRect(&vp, true, Some(&full_target));
+
+            // Disable NVIDIA/AMD automatic video color/contrast "enhancements" that darken recordings
+            self.video_context
+                .VideoProcessorSetStreamAutoProcessingMode(&vp, 0, false);
+
+            // Explicitly lock exact sRGB Full-Range (0..255) -> BT.709 Studio NV12 (16..235) color space!
+            // Fixes darker / crushed-shadow recordings on NVIDIA RTX & AMD drivers so output matches
+            // the live screen brightness 1:1 (identical to Medal / OBS Studio).
+            if let Ok(vc1) = self.video_context.cast::<ID3D11VideoContext1>() {
+                vc1.VideoProcessorSetStreamColorSpace1(
+                    &vp,
+                    0,
+                    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+                );
+                vc1.VideoProcessorSetOutputColorSpace1(
+                    &vp,
+                    DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
+                );
+            } else {
+                // Bitfields: Usage=0, RGB_Range=0 (Full 0-255), YCbCr_Matrix=1 (BT.709), Nominal_Range=2 (0-255)
+                let in_cs = D3D11_VIDEO_PROCESSOR_COLOR_SPACE {
+                    _bitfield: (1 << 2) | (2 << 4),
+                };
+                // Output NV12: YCbCr_Matrix=1 (BT.709), Nominal_Range=1 (16-235 studio)
+                let out_cs = D3D11_VIDEO_PROCESSOR_COLOR_SPACE {
+                    _bitfield: (1 << 2) | (1 << 4),
+                };
+                self.video_context
+                    .VideoProcessorSetStreamColorSpace(&vp, 0, &in_cs);
+                self.video_context
+                    .VideoProcessorSetOutputColorSpace(&vp, &out_cs);
+            }
 
             self.vp_enum = Some(vp_enum);
             self.vp = Some(vp);
@@ -830,6 +866,15 @@ impl NativeGpuCapture {
                 .VideoProcessorSetStreamDestRect(vp, 1, true, Some(&ov_dst));
             self.video_context
                 .VideoProcessorSetStreamAlpha(vp, 1, true, 1.0);
+            self.video_context
+                .VideoProcessorSetStreamAutoProcessingMode(vp, 1, false);
+            if let Ok(vc1) = self.video_context.cast::<ID3D11VideoContext1>() {
+                vc1.VideoProcessorSetStreamColorSpace1(
+                    vp,
+                    1,
+                    DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+                );
+            }
 
             let in_view_fallback = in_view.clone();
             let mut streams = [

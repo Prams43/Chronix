@@ -182,8 +182,8 @@ export const ClipsView: React.FC<Props> = ({
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[1160px] flex-col overflow-hidden px-7 py-5">
-      {/* Header Row */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 pb-4">
+      {/* Flat Header Row */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <div>
           <h1 className="text-2xl text-ink">
             <span>Clips </span>
@@ -194,9 +194,9 @@ export const ClipsView: React.FC<Props> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <label
-            className="c-panel flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-xs"
+            className="flex cursor-pointer items-center gap-2.5 text-xs"
             title={
               permanentDelete
                 ? "Permanent delete is ON: deleted clips cannot be recovered"
@@ -274,7 +274,7 @@ export const ClipsView: React.FC<Props> = ({
       </div>
 
       {clips.length === 0 ? (
-        <div className="c-panel flex flex-1 flex-col items-center justify-center p-12 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
           <Film className="h-9 w-9 text-muted" strokeWidth={1.5} aria-hidden="true" />
           <h2 className="mt-4 text-lg text-ink">No clips saved yet</h2>
           <p className="mt-1.5 max-w-[42ch] text-sm text-muted">
@@ -285,9 +285,9 @@ export const ClipsView: React.FC<Props> = ({
           </button>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-12 gap-5 overflow-hidden">
-          {/* Left 4 cols: Clip Index Panel with Multi-Select */}
-          <div className="c-panel col-span-4 flex min-h-0 flex-col overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden pt-4">
+          {/* Left 4 cols: Flat Clip Index with Multi-Select */}
+          <div className="col-span-4 flex min-h-0 flex-col overflow-hidden border-r border-rule pr-4">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rule px-4 py-3 text-xs">
               <label className="flex cursor-pointer items-center gap-2.5 text-ink-2">
                 <input
@@ -425,7 +425,7 @@ export const ClipsView: React.FC<Props> = ({
           </div>
 
           {/* Right 8 cols: Bounded Video Player + Pinned Trim & Export Dock */}
-          <div className="c-panel col-span-8 flex min-h-0 flex-col overflow-hidden">
+          <div className="col-span-8 flex min-h-0 flex-col overflow-hidden">
             {selected && (
               <>
                 <div className="flex shrink-0 items-baseline justify-between gap-4 border-b border-rule px-5 py-2.5 text-xs">

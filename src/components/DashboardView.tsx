@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Loader2,
   Gamepad2,
+  ChevronRight,
 } from "lucide-react";
 import {
   AppSettings,
@@ -53,21 +54,22 @@ export const DashboardView: React.FC<Props> = ({
       ? Math.min(1, status.buffer.bufferedSeconds / status.buffer.targetSeconds)
       : 0;
   const estRam = estimateRamMb(settings.bitrateMbps, settings.lookbackSeconds);
+  const canSaveNow = status.isRecording && !busySave && status.buffer.bufferedSeconds >= 2;
+  const resLabel =
+    settings.scaleHeight === 0
+      ? "Native"
+      : settings.scaleHeight === 1440
+        ? "2K 1440p"
+        : `${settings.scaleHeight}p`;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-5 px-7 py-6">
-      {/* Optional Alerts */}
+    <div className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col px-7 py-6">
+      {/* Optional Alerts (flat inline strip, zero boxes) */}
       {!status.ffmpegReady && (
-        <div className="c-panel flex flex-wrap items-center justify-between gap-4 px-5 py-3">
-          <div className="flex items-center gap-3 text-sm text-ink-2">
-            <AlertTriangle
-              className="h-4 w-4 shrink-0 text-accent"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>
-              Optional FFmpeg is not installed yet (needed for Discord compression and 9:16 exports).
-            </span>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-3">
+          <div className="flex items-center gap-2.5 text-sm text-ink-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+            <span>Optional FFmpeg not installed (only needed for Discord 10 MB compression &amp; 9:16 export).</span>
           </div>
           <button
             type="button"
@@ -76,11 +78,7 @@ export const DashboardView: React.FC<Props> = ({
             className="c-btn-sec c-btn-sm"
           >
             {busyFfmpeg ? (
-              <Loader2
-                className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" strokeWidth={1.75} aria-hidden="true" />
             ) : (
               <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             )}
@@ -90,17 +88,14 @@ export const DashboardView: React.FC<Props> = ({
       )}
 
       {status.lastError && (
-        <div
-          role="alert"
-          className="rounded-md border border-danger-edge bg-danger-wash px-5 py-3 text-sm text-ink"
-        >
+        <div role="alert" className="mb-4 border-l-2 border-danger bg-danger-wash px-4 py-2.5 text-sm text-ink">
           <span className="font-semibold text-danger">Recorder error:</span>{" "}
           <span>{status.lastError}</span>
         </div>
       )}
 
-      {/* Primary Clean Recorder Card */}
-      <section aria-label="Instant replay recorder" className="c-panel p-6">
+      {/* Flat Open Hero Recorder Header */}
+      <section aria-label="Instant replay recorder" className="pb-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -122,8 +117,8 @@ export const DashboardView: React.FC<Props> = ({
               )}
             </div>
             <p className="mt-1.5 text-sm text-ink-2">
-              Records continuously in RAM with zero SSD writes. Press{" "}
-              <kbd className="c-key">{settings.saveHotkey}</kbd> anytime in-game to save a clip.
+              Buffers continuously in RAM with zero SSD wear. Press{" "}
+              <kbd className="c-key">{settings.saveHotkey}</kbd> anytime to save what is buffered so far.
             </p>
           </div>
 
@@ -153,33 +148,36 @@ export const DashboardView: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onSaveReplay()}
-              disabled={!status.isRecording || busySave || status.buffer.bufferedSeconds < 2}
+              disabled={!canSaveNow}
               className="c-btn-sec"
             >
               {busySave ? (
-                <Loader2
-                  className="h-4 w-4 shrink-0 motion-safe:animate-spin"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
+                <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" strokeWidth={1.75} aria-hidden="true" />
               ) : (
                 <Bookmark className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span>Save last {formatDuration(settings.lookbackSeconds)}</span>
+              <span>
+                {canSaveNow && status.buffer.bufferedSeconds < settings.lookbackSeconds
+                  ? `Save clip (${formatDuration(status.buffer.bufferedSeconds)})`
+                  : `Save last ${formatDuration(settings.lookbackSeconds)}`}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Clean Replay Buffer Meter */}
-        <div className="c-panel-inset mt-6 p-4">
+        {/* Open Flat Replay Buffer Strip (zero boxes) */}
+        <div className="mt-6 border-y border-rule py-5">
           <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-4">
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2.5">
               <span className="c-num text-3xl font-bold text-ink">
                 {formatDuration(status.buffer.bufferedSeconds)}
               </span>
               <span className="c-num text-sm text-muted">
-                / {formatDuration(status.buffer.targetSeconds)}
+                / {formatDuration(status.buffer.targetSeconds)} max window
               </span>
+              {canSaveNow && (
+                <span className="text-xs font-medium text-live">Ready to save now</span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
@@ -189,9 +187,8 @@ export const DashboardView: React.FC<Props> = ({
                   {status.isRecording ? formatBytes(status.buffer.ramBytes) : `~${estRam} MB max`}
                 </strong>
               </span>
-              <span className="c-num">
-                {settings.scaleHeight === 0 ? "Native" : `${settings.scaleHeight}p`},{" "}
-                {settings.fps} fps, {settings.bitrateMbps} Mbps
+              <span className="c-num text-ink-2">
+                {resLabel}, {settings.fps} fps, {settings.bitrateMbps} Mbps
               </span>
             </div>
           </div>
@@ -204,133 +201,124 @@ export const DashboardView: React.FC<Props> = ({
             aria-valuemin={0}
             aria-valuemax={100}
           >
-            <div
-              className="c-meter-fill"
-              style={{ transform: `scaleX(${fillFraction})` }}
-            />
+            <div className="c-meter-fill" style={{ transform: `scaleX(${fillFraction})` }} />
           </div>
 
-          {status.isRecording && status.buffer.bufferedSeconds >= 5 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule pt-3">
-              <span className="text-xs text-muted">Quick save:</span>
-              {[30, 60, 120].map((sec) =>
-                sec < settings.lookbackSeconds ? (
-                  <button
-                    key={sec}
-                    type="button"
-                    disabled={busySave}
-                    onClick={() => onSaveReplay(sec)}
-                    className="c-chip c-num"
-                  >
-                    {sec < 60 ? `Last ${sec} s` : `Last ${sec / 60} min`}
-                  </button>
-                ) : null
-              )}
+          {/* Inline Lookback Selector + Quick Save */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lookback presets">
+              <span className="mr-1 text-xs text-muted">Max lookback:</span>
+              {LOOKBACK_PRESETS.map((preset) => (
+                <button
+                  key={preset.seconds}
+                  type="button"
+                  aria-pressed={settings.lookbackSeconds === preset.seconds}
+                  onClick={() => onQuickLookback(preset.seconds)}
+                  className="c-chip c-num"
+                >
+                  {preset.label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
 
-        {/* Inline Lookback Selector */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-5">
-          <div>
-            <p className="text-sm font-medium text-ink">Lookback duration</p>
-            <p className="text-xs text-muted">
-              How far back Chronix saves when you press {settings.saveHotkey}.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lookback presets">
-            {LOOKBACK_PRESETS.map((preset) => (
-              <button
-                key={preset.seconds}
-                type="button"
-                aria-pressed={settings.lookbackSeconds === preset.seconds}
-                onClick={() => onQuickLookback(preset.seconds)}
-                className="c-chip c-num"
-              >
-                {preset.label}
-              </button>
-            ))}
+            {status.isRecording && status.buffer.bufferedSeconds >= 5 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted">Quick save:</span>
+                {[30, 60, 120].map((sec) =>
+                  sec < settings.lookbackSeconds ? (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={busySave}
+                      onClick={() => onSaveReplay(sec)}
+                      className="c-chip c-num"
+                    >
+                      {sec < 60 ? `${sec} s` : `${sec / 60} min`}
+                    </button>
+                  ) : null
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Bottom Clean 4-Column Quick Access Grid */}
-      <section
-        aria-label="Chronix features"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <div className="c-panel flex flex-col justify-between gap-4 p-4">
+      {/* Clean Flat Feature Index (hairline rows, zero cards/boxes) */}
+      <section aria-label="Quick configuration" className="divide-y divide-rule">
+        <button
+          type="button"
+          onClick={() => onNavigate("autoclip")}
+          className="flex w-full cursor-pointer items-center justify-between gap-6 py-4 text-left transition-colors duration-100 hover:bg-paper-2/60"
+        >
           <div>
-            <p className="text-sm font-semibold text-ink">VALORANT Auto-Clip</p>
-            <p className="mt-1 text-xs text-muted">
+            <h2 className="text-sm font-semibold text-ink">VALORANT Auto-Clip</h2>
+            <p className="mt-0.5 text-xs text-muted">
               {settings.autoClipValorantKills
                 ? settings.autoClipCombineReel
-                  ? `Active: 1 match reel (${status.reelKills} kills)`
-                  : `Active: clip per ${settings.autoClipMinKills}K+`
-                : "Currently off"}
+                  ? `Active: stitches all match kills into 1 highlight reel (${status.reelKills} kills so far)`
+                  : `Active: saves each ${settings.autoClipMinKills}K+ engagement automatically`
+                : "Off: enable to auto-clip kills via Vanguard-safe pixel scan"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("autoclip")}
-            className="c-btn-sec c-btn-sm w-full"
-          >
-            Configure
-          </button>
-        </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2">
+            <span>Configure</span>
+            <ChevronRight className="h-4 w-4 text-muted" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </button>
 
-        <div className="c-panel flex flex-col justify-between gap-4 p-4">
+        <button
+          type="button"
+          onClick={() => onNavigate("overlay")}
+          className="flex w-full cursor-pointer items-center justify-between gap-6 py-4 text-left transition-colors duration-100 hover:bg-paper-2/60"
+        >
           <div>
-            <p className="text-sm font-semibold text-ink">Input Overlay</p>
-            <p className="mt-1 text-xs text-muted">
+            <h2 className="text-sm font-semibold text-ink">Input Overlay</h2>
+            <p className="mt-0.5 text-xs text-muted">
               {settings.overlayEnabled
-                ? `In clips only (${Math.round(settings.overlayScale * 100)}% scale)`
-                : "Baked into clips, hidden in-game"}
+                ? `Active in recorded clips (${Math.round(settings.overlayScale * 100)}% scale, hidden on your screen)`
+                : "Off: mix 10 keyboard themes & 10 mouse models baked into recorded MP4 clips"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("overlay")}
-            className="c-btn-sec c-btn-sm w-full"
-          >
-            Customize
-          </button>
-        </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2">
+            <span>Customize</span>
+            <ChevronRight className="h-4 w-4 text-muted" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </button>
 
-        <div className="c-panel flex flex-col justify-between gap-4 p-4">
+        <button
+          type="button"
+          onClick={() => onNavigate("media")}
+          className="flex w-full cursor-pointer items-center justify-between gap-6 py-4 text-left transition-colors duration-100 hover:bg-paper-2/60"
+        >
           <div>
-            <p className="text-sm font-semibold text-ink">Video &amp; Audio</p>
-            <p className="c-num mt-1 text-xs text-muted">
-              {settings.scaleHeight === 0 ? "Native" : `${settings.scaleHeight}p`},{" "}
-              {settings.fps} fps, {settings.bitrateMbps} Mbps
+            <h2 className="text-sm font-semibold text-ink">Video &amp; Audio Quality</h2>
+            <p className="c-num mt-0.5 text-xs text-muted">
+              {resLabel}, {settings.fps} fps, {settings.bitrateMbps} Mbps, capture engine: {settings.captureMethod}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("media")}
-            className="c-btn-sec c-btn-sm w-full"
-          >
-            Adjust quality
-          </button>
-        </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2">
+            <span>Adjust</span>
+            <ChevronRight className="h-4 w-4 text-muted" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </button>
 
-        <div className="c-panel flex flex-col justify-between gap-4 p-4">
+        <button
+          type="button"
+          onClick={() => onNavigate("games")}
+          className="flex w-full cursor-pointer items-center justify-between gap-6 py-4 text-left transition-colors duration-100 hover:bg-paper-2/60"
+        >
           <div>
-            <p className="text-sm font-semibold text-ink">Save Hotkey &amp; Games</p>
-            <p className="mt-1 text-xs text-muted">
-              Keybind <span className="font-semibold text-accent">{settings.saveHotkey}</span>,{" "}
-              {settings.watchedGames.filter((g) => g.enabled).length} games watched
+            <h2 className="text-sm font-semibold text-ink">Save Hotkey &amp; Watched Games</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Keybind <span className="font-semibold text-accent">{settings.saveHotkey}</span>, watching{" "}
+              {settings.watchedGames.filter((g) => g.enabled).length} games for auto-start
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("games")}
-            className="c-btn-sec c-btn-sm w-full"
-          >
-            Edit keybind
-          </button>
-        </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-2">
+            <span>Edit</span>
+            <ChevronRight className="h-4 w-4 text-muted" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </button>
       </section>
     </div>
   );
