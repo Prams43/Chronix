@@ -3,7 +3,6 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   Film,
   FolderOpen,
-  FolderSearch,
   Scissors,
   Send,
   Smartphone,
@@ -22,7 +21,6 @@ interface Props {
   onTogglePermanentDelete: (permanent: boolean) => void;
   onRefresh: () => void;
   onOpenFolder: () => void;
-  onChangeFolder: () => Promise<void>;
   onDelete: (path: string) => Promise<void>;
   onDeleteMany: (paths: string[]) => Promise<void>;
   onTrim: (path: string, start: number, end: number) => Promise<void>;
@@ -41,7 +39,6 @@ export const ClipsView: React.FC<Props> = ({
   onTogglePermanentDelete,
   onRefresh,
   onOpenFolder,
-  onChangeFolder,
   onDelete,
   onDeleteMany,
   onTrim,
@@ -228,17 +225,6 @@ export const ClipsView: React.FC<Props> = ({
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            disabled={!!busyAction}
-            onClick={() => void runAction("change-folder", onChangeFolder)}
-            className="c-btn-sec c-btn-sm"
-            title="Choose a custom folder to save and browse clips"
-          >
-            <FolderSearch className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>Change folder</span>
-          </button>
-
           <button type="button" onClick={onOpenFolder} className="c-btn-sec c-btn-sm">
             <FolderOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>Open folder</span>
@@ -299,20 +285,9 @@ export const ClipsView: React.FC<Props> = ({
           <p className="mt-1.5 max-w-[42ch] text-sm text-muted">
             Instant replays saved via hotkey and automatic VALORANT highlight reels appear here right away.
           </p>
-          <div className="mt-5 flex items-center gap-2.5">
-            <button type="button" onClick={onGoHome} className="c-btn">
-              <span>Go to Home</span>
-            </button>
-            <button
-              type="button"
-              disabled={!!busyAction}
-              onClick={() => void runAction("change-folder", onChangeFolder)}
-              className="c-btn-sec"
-            >
-              <FolderSearch className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Choose folder</span>
-            </button>
-          </div>
+          <button type="button" onClick={onGoHome} className="c-btn mt-5">
+            <span>Go to Home</span>
+          </button>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden pt-4">

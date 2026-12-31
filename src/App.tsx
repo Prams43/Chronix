@@ -236,28 +236,6 @@ export function App() {
     }
   };
 
-  const handleChangeClipsFolder = async () => {
-    if (!settings) return;
-    if (!isTauriRuntime()) {
-      pushToast("success", "Folder picker requires the desktop app.");
-      return;
-    }
-    try {
-      const picked = await invoke<string | null>("pick_clips_folder", {
-        initialDir: settings.outputDir,
-      });
-      if (!picked || picked === settings.outputDir) return;
-      const saved = await invoke<AppSettings>("save_settings", {
-        newSettings: { ...settings, outputDir: picked },
-      });
-      setSettings(saved);
-      await refreshClips();
-      pushToast("success", `Clips folder set to ${saved.outputDir}`);
-    } catch (err) {
-      pushToast("error", String(err));
-    }
-  };
-
   const handlePauseHotkeyCapture = useCallback(async (paused: boolean) => {
     if (!isTauriRuntime()) return;
     try {
@@ -594,7 +572,6 @@ export function App() {
             }}
             onRefresh={refreshClips}
             onOpenFolder={() => isTauriRuntime() && invoke("open_clips_folder")}
-            onChangeFolder={handleChangeClipsFolder}
             onDelete={handleDeleteClip}
             onDeleteMany={handleDeleteClips}
             onTrim={handleTrimClip}
